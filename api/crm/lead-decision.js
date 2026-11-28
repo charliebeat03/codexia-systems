@@ -42,11 +42,28 @@ async function sendEmail({ lead, reason }) {
       }] }),
       signal: AbortSignal.timeout(15000),
     })
-    if (!response.ok) return { sent: false, error: 'Mailjet respondió HTTP ' + response.status + '.' }
-    const result = await response.json()
-    if (result?.Messages?.[0]?.Status !== 'success') return { sent: false, error: 'Mailjet no confirmó la aceptación del mensaje.' }
-    return { sent: true }
-  } catch { return { sent: false, error: 'No se pudo conectar con Mailjet.' } }
+    const raw = await response.text()
+    let result = null
+    try { result = raw ? JSON.parse(raw) : null } catch { result = null }
+    if (!response.ok) {
+      const providerError = result?.Messages?.[0]?.Errors?.map(item => clean(item?.ErrorMessage || item?.ErrorIdentifier || item?.StatusCode || '', 240)).filter(Boolean).join(' | ')
+        || clean(result?.ErrorMessage || result?.message || raw, 300)
+      console.error('[crm-lead-decision] Mailjet rejected message:', JSON.stringify({ httpStatus: response.status, providerError: providerError || 'No response details' }))
+      return { sent: false, error: 'Mailjet rechazó el mensaje (HTTP ' + response.status + '). ' + (providerError || 'Revisa el remitente, destinatario y la actividad de Mailjet.') }
+    }
+    const message = result?.Messages?.[0]
+    if (message?.Status !== 'success') {
+      const providerError = message?.Errors?.map(item => clean(item?.ErrorMessage || item?.ErrorIdentifier || '', 240)).filter(Boolean).join(' | ')
+      console.error('[crm-lead-decision] Mailjet did not accept message:', JSON.stringify({ status: message?.Status || 'unknown', providerError: providerError || null }))
+      return { sent: false, error: 'Mailjet no aceptó el mensaje. ' + (providerError || 'Consulta la actividad de Mailjet.') }
+    }
+    const messageUuid = clean(message?.To?.[0]?.MessageUUID || message?.To?.[0]?.MessageID || '', 100)
+    return { sent: true, messageUuid: messageUuid || null, delivery: 'accepted_by_provider' }
+  } catch (error) {
+    const detail = error instanceof Error ? error.name : 'UnknownError'
+    console.error('[crm-lead-decision] Mailjet connection failed:', detail)
+    return { sent: false, error: 'No se pudo conectar con Mailjet (' + detail + ').' }
+  }
 }
 
 export default async function handler(req, res) {
@@ -95,5 +112,5 @@ export default async function handler(req, res) {
     summary: 'Solicitud de ' + lead.name + ' (' + lead.email + ') rechazada. Motivo: ' + reason + (email.sent ? '. Mailjet aceptó el aviso.' : '. Aviso pendiente: ' + email.error),
   })
   if (logError) console.error('[crm-lead-decision] Could not write activity log:', logError.code || 'unknown')
-  return res.status(200).json({ ok: true, rejected: true, emailSent: email.sent, message: email.sent ? 'Solicitud rechazada y correo aceptado por Mailjet.' : 'Solicitud rechazada; el correo no pudo enviarse.', emailError: email.sent ? null : email.error })
+  return res.status(200).json({ ok: true, rejected: true, emailSent: email.sent, deliveryStatus: email.sent ? 'accepted_by_provider' : 'failed', message: email.sent ? 'Mailjet aceptó el correo para su procesamiento. Esto no confirma que haya llegado a la bandeja del destinatario.' : 'El correo no fue aceptado por Mailjet.', messageUuid: email.messageUuid || null, emailError: email.sent ? null : email.error })
 }
