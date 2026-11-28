@@ -106,9 +106,14 @@ function RouteEffects() {
     }
     canonical.href = `https://codexiasystems.dpdns.org${pathname === '/' ? '/' : pathname}`
     document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(node => node.remove())
-    const englishPath = pathname.startsWith('/en') ? pathname : '/en' + (pathname === '/' ? '' : pathname)
-    const spanishPath = pathname.startsWith('/en') ? pathname.replace(/^\/en/, '') || '/' : pathname
-    if (pageMeta[englishPath] && pageMeta[spanishPath]) {
+    const enToEs: Record<string,string> = {
+      '/en':'/','/en/services':'/servicios','/en/products':'/productos','/en/projects':'/proyectos','/en/about':'/nosotros',
+      '/en/contact':'/contacto','/en/resources':'/recursos','/en/faq':'/preguntas-frecuentes','/en/support':'/soporte',
+      '/en/how-we-work':'/contratacion','/en/portfolio':'/portafolio','/en/quote':'/presupuesto','/en/privacy':'/privacidad'
+    }
+    const englishPath = pathname.startsWith('/en') ? pathname : Object.entries(enToEs).find(([,es])=>es===pathname)?.[0] || ''
+    const spanishPath = pathname.startsWith('/en') ? enToEs[pathname] || '' : pathname
+    if (englishPath && spanishPath && pageMeta[englishPath] && pageMeta[spanishPath]) {
       for (const [lang, path] of [['en', englishPath], ['es', spanishPath], ['x-default', spanishPath]] as const) {
         const alternate = document.createElement('link'); alternate.rel = 'alternate'; alternate.hreflang = lang; alternate.href = `https://codexiasystems.dpdns.org${path}`; document.head.appendChild(alternate)
       }
