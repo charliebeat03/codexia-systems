@@ -34,7 +34,7 @@ async function sendEmail({ lead, reason }) {
       headers: { Authorization: 'Basic ' + credentials, 'Content-Type': 'application/json', accept: 'application/json' },
       body: JSON.stringify({ Messages: [{
         From: { Email: fromEmail, Name: 'Contact · Codexia Systems' },
-        To: [{ Email: lead.email, Name: lead.name }],
+        To: [{ Email: lead.email, Name: lead.name }],\n        CustomID: lead.id,
         ReplyTo: { Email: fromEmail, Name: 'Contact · Codexia Systems' },
         Subject: subject,
         TextPart: 'Hola ' + lead.name + ',\n\nGracias por contactar con Codexia Systems. Lamentamos informarte que no podremos aceptar esta solicitud en las condiciones actuales.\n\nMotivo: ' + reason + '\n\nSi deseas aclarar algún punto o explorar una alternativa, puedes responder a este correo.\n\nSaludos,\nEquipo de Codexia Systems',
@@ -103,7 +103,7 @@ export default async function handler(req, res) {
 
   const email = await sendEmail({ lead, reason })
   if (email.sent) {
-    const { error: stampError } = await admin.from('leads').update({ rejection_email_sent_at: new Date().toISOString() }).eq('id', lead.id)
+    const { error: stampError } = await admin.from('leads').update({\n      rejection_email_sent_at: new Date().toISOString(),\n      rejection_email_message_uuid: email.messageUuid,\n      rejection_email_message_id: email.messageId,\n      rejection_email_delivery_status: 'accepted_by_mailjet',\n      rejection_email_event_at: null,\n      rejection_email_delivery_detail: null,\n    }).eq('id', lead.id)
     if (stampError) console.error('[crm-lead-decision] Email sent but timestamp could not be saved:', stampError.code || 'unknown')
   }
   const { error: logError } = await admin.from('activity_log').insert({
@@ -112,5 +112,5 @@ export default async function handler(req, res) {
     summary: 'Solicitud de ' + lead.name + ' (' + lead.email + ') rechazada. Motivo: ' + reason + (email.sent ? '. Mailjet aceptó el aviso.' : '. Aviso pendiente: ' + email.error),
   })
   if (logError) console.error('[crm-lead-decision] Could not write activity log:', logError.code || 'unknown')
-  return res.status(200).json({ ok: true, rejected: true, emailSent: email.sent, deliveryStatus: email.sent ? 'accepted_by_provider' : 'failed', message: email.sent ? 'Mailjet aceptó el correo para su procesamiento. Esto no confirma que haya llegado a la bandeja del destinatario.' : 'El correo no fue aceptado por Mailjet.', messageUuid: email.messageUuid || null, emailError: email.sent ? null : email.error })
+  return res.status(200).json({ ok: true, rejected: true, emailSent: email.sent, deliveryStatus: email.sent ? 'accepted_by_provider' : 'failed', message: email.sent ? 'Mailjet aceptó el correo para su procesamiento. Esto no confirma que haya llegado a la bandeja del destinatario.' : 'El correo no fue aceptado por Mailjet.', messageUuid: email.messageUuid || null, messageId: email.messageId || null, emailError: email.sent ? null : email.error })
 }
