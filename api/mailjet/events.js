@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 
-const clean = (value, max = 500) => String(value ?? '').replace(/[\\u0000-\\u001f\\u007f]/g, '').trim().slice(0, max)
+const clean = (value, max = 500) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim().slice(0, max)
 const statusMap = {
   sent: 'sent_to_recipient_server',
   bounce: 'bounced',
@@ -10,7 +10,7 @@ const statusMap = {
 }
 
 function getAdminClient() {
-  const url = clean(process.env.SUPABASE_URL, 300).replace(/\\/$/, '')
+  const url = clean(process.env.SUPABASE_URL, 300).replace(/\/$/, '')
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return null
   try {
