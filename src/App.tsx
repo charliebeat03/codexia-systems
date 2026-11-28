@@ -35,6 +35,16 @@ const pageMeta: Record<string, { title: string; description: string }> = {
   '/acceso': { title: 'Acceso privado | Codexia Systems', description: 'Acceso privado para clientes y equipo de Codexia Systems.' },
   '/panel': { title: 'Mi espacio | Codexia Systems', description: 'Consulta tus proyectos, avances y documentos en Codexia Systems.' },
   '/panel/crm': { title: 'CRM | Codexia Systems', description: 'Gestión comercial interna de Codexia Systems.' },
+  '/servicios/desarrollo-de-software': { title: 'Desarrollo de software a medida | Codexia Systems', description: 'Aplicaciones web, sistemas de gestión y herramientas digitales diseñadas alrededor de los procesos reales de tu negocio.' },
+  '/servicios/inteligencia-artificial': { title: 'Inteligencia artificial aplicada | Codexia Systems', description: 'Soluciones de IA para organizar información, asistir tareas y automatizar procesos con supervisión y objetivos claros.' },
+  '/servicios/aplicaciones-y-plataformas': { title: 'Aplicaciones y plataformas digitales | Codexia Systems', description: 'Diseño y desarrollo de experiencias web, móviles y PWA accesibles, adaptables y centradas en las personas.' },
+  '/servicios/automatizacion-de-procesos': { title: 'Automatización de procesos | Codexia Systems', description: 'Conectamos tareas, datos y herramientas para reducir trabajo repetitivo y mejorar operaciones.' },
+  '/productos/world-tree-shop': { title: 'World Tree Shop | Catálogo digital de Codexia Systems', description: 'Conoce World Tree Shop, un catálogo digital con gestión de productos, precios y disponibilidad para facilitar consultas y pedidos.' },
+  '/productos/beautyflow': { title: 'BeautyFlow | Plataforma para profesionales de belleza', description: 'Conoce BeautyFlow, una plataforma en desarrollo para la presencia y gestión de profesionales independientes de belleza.' },
+  '/productos/soluciones-empresariales': { title: 'Soluciones empresariales a medida | Codexia Systems', description: 'Herramientas de gestión para inventario, ventas, administración y operaciones adaptadas a cada negocio.' },
+  '/proyectos/catalogo-world-tree-shop': { title: 'Proyecto World Tree Shop | Codexia Systems', description: 'Proyecto de catálogo digital desarrollado por Codexia Systems, con productos, precios y disponibilidad.' },
+  '/proyectos/plataforma-beautyflow': { title: 'Proyecto BeautyFlow | Codexia Systems', description: 'Plataforma en desarrollo para ayudar a profesionales independientes de belleza a gestionar su presencia y servicios.' },
+  '/proyectos/soluciones-a-medida': { title: 'Sistemas empresariales a medida | Codexia Systems', description: 'Línea de soluciones de software adaptadas a necesidades operativas y procesos específicos.' },
 }
 
 function RouteEffects() {
@@ -44,7 +54,7 @@ function RouteEffects() {
     const detailSlug = routeParts[routeParts.length - 1] || ''
     const prettySlug = detailSlug.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase())
     const isDetail = pathname.split('/').filter(Boolean).length === 2
-    const meta = pageMeta[pathname] ?? (isDetail ? { title: `${prettySlug} | Codexia Systems`, description: `Conoce el enfoque de Codexia Systems para ${prettySlug.toLowerCase()}.` } : { title: 'Página no encontrada | Codexia Systems', description: 'La página que buscas no está disponible.' })
+    const meta = pageMeta[pathname] ?? (isDetail ? { title: `${prettySlug} | Codexia Systems`, description: `Conoce los servicios, productos y proyectos de Codexia Systems relacionados con ${prettySlug.toLowerCase()}.` } : { title: 'Página no encontrada | Codexia Systems', description: 'La página que buscas no está disponible.' })
     document.title = meta.title
     let description = document.querySelector<HTMLMetaElement>('meta[name="description"]')
     if (!description) {
@@ -66,17 +76,21 @@ function RouteEffects() {
     setProperty('og:description', meta.description)
     setProperty('og:url', `${window.location.origin}${pathname}`)
     setProperty('og:type', 'website')
+    setProperty('og:site_name', 'Codexia Systems')
+    setProperty('og:locale', 'es_CU')
     setProperty('og:image', `${window.location.origin}/assets/codexia-social-preview.webp`)
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.appendChild(robots) }
-    robots.content = pathname === '/acceso' || pathname.startsWith('/panel') ? 'noindex, nofollow' : 'index, follow'
+    const isPrivateRoute = pathname === '/acceso' || pathname.startsWith('/panel')
+    const isNotFoundRoute = !pageMeta[pathname] && !pathname.startsWith('/servicios/') && !pathname.startsWith('/productos/') && !pathname.startsWith('/proyectos/') && !pathname.startsWith('/recursos/') && pathname !== '/'
+    robots.content = isPrivateRoute || isNotFoundRoute ? 'noindex, nofollow' : 'index, follow'
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
     if (!canonical) {
       canonical = document.createElement('link')
       canonical.rel = 'canonical'
       document.head.appendChild(canonical)
     }
-    canonical.href = `${window.location.origin}${pathname}`
+    canonical.href = `https://codexiasystems.dpdns.org${pathname === '/' ? '/' : pathname}`
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname])
   return null
