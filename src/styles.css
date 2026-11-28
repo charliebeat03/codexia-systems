@@ -198,3 +198,59 @@
 .auth-password-toggle{position:absolute;top:50%;right:7px;transform:translateY(-50%);display:grid;place-items:center;width:36px;height:36px;padding:0;border:0;border-radius:7px;background:transparent;color:#91a8c8;cursor:pointer}
 .auth-password-toggle:hover{background:rgba(0,212,255,.09);color:#70e2f7}
 .auth-password-toggle:focus-visible{outline:2px solid rgba(0,212,255,.75);outline-offset:2px}
+
+
+/* Codexia liquid-glass surfaces: restrained on desktop, lightweight on touch devices. */
+.header{
+  background:linear-gradient(115deg,rgba(12,20,38,.78),rgba(10,17,33,.68));
+  border-bottom:1px solid rgba(151,205,255,.19);
+  box-shadow:0 10px 34px rgba(0,0,0,.16),inset 0 1px rgba(255,255,255,.045);
+  -webkit-backdrop-filter:blur(18px) saturate(145%);
+  backdrop-filter:blur(18px) saturate(145%);
+}
+.nav-cta,.button-primary{
+  border:1px solid rgba(151,226,255,.34);
+  box-shadow:0 8px 28px rgba(0,126,255,.18),inset 0 1px rgba(255,255,255,.24);
+}
+.service-card,.project-card,.process-step,.contact-panel,.art-card{
+  border-color:rgba(157,202,255,.22);
+  box-shadow:0 18px 55px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.075);
+}
+.service-card,.project-card,.process-step{
+  background:linear-gradient(145deg,rgba(24,39,68,.76),rgba(10,17,32,.78));
+  -webkit-backdrop-filter:blur(12px) saturate(125%);
+  backdrop-filter:blur(12px) saturate(125%);
+}
+.service-card:hover,.project-card:hover{
+  border-color:rgba(0,212,255,.42);
+  box-shadow:0 22px 65px rgba(0,75,180,.2),inset 0 1px rgba(255,255,255,.12);
+}
+.nav a:focus-visible,.button:focus-visible{outline-offset:5px}
+.crm-view-switch{display:flex;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px;background:rgba(11,20,37,.72)}
+.crm-view-switch button{border:0;border-radius:8px;padding:8px 11px;background:transparent;color:#aebed6;font:inherit;font-size:12px;cursor:pointer}
+.crm-view-switch button.active{background:rgba(0,190,235,.16);color:#eafaff;box-shadow:inset 0 0 0 1px rgba(0,212,255,.24)}
+.crm-rejection-summary{padding:12px 14px;border:1px solid rgba(235,105,122,.24);border-radius:10px;background:rgba(118,31,49,.12);overflow-wrap:anywhere}
+.crm-rejection-summary p{margin:6px 0;white-space:pre-wrap}
+.crm-rejection-summary small{color:#a9b9d0}
+@media(max-width:680px){
+  .header{-webkit-backdrop-filter:blur(8px) saturate(115%);backdrop-filter:blur(8px) saturate(115%)}
+  .service-card,.project-card,.process-step{-webkit-backdrop-filter:none;backdrop-filter:none;background:linear-gradient(145deg,rgba(20,34,59,.96),rgba(10,17,32,.96))}
+  .crm-view-switch{width:100%}
+  .crm-view-switch button{flex:1;min-width:0}
+}
+@media(prefers-reduced-transparency:reduce){
+  .header,.service-card,.project-card,.process-step{backdrop-filter:none;-webkit-backdrop-filter:none;background:rgba(12,20,38,.97)}
+}
+
+
+.language-switch{display:inline-flex;align-items:center;justify-content:center;min-width:34px;height:30px;padding:0 9px;border:1px solid rgba(135,194,232,.32);border-radius:999px;color:#c7eaff!important;font-size:10px;font-weight:800;letter-spacing:.08em}
+.language-switch:hover{background:rgba(0,212,255,.12)}
+.english-main{padding-top:105px;padding-bottom:110px;min-height:68vh}
+.english-main h1{max-width:900px}
+.english-main>.hero-lead{max-width:720px;margin-bottom:42px}
+.english-sections{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin:38px 0}
+.english-sections .service-card{padding:26px;min-width:0}
+.english-sections h2{font-size:20px;margin:16px 0 10px}
+.english-sections p{color:#aab8cf;line-height:1.75;margin:0}
+.english-footer .footer-column a{display:block}
+@media(max-width:760px){.english-main{padding-top:70px;padding-bottom:75px}.english-sections{grid-template-columns:1fr;gap:12px}.english-sections .service-card{padding:21px}.english-site .header{height:auto;min-height:70px;align-items:flex-start;padding-top:16px;padding-bottom:16px;gap:12px}.english-site .nav{gap:9px;flex-wrap:wrap;justify-content:flex-end;font-size:11px}.english-site .nav a{padding:7px 4px}.english-site .nav .nav-cta{padding:8px 11px}}

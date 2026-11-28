@@ -39,7 +39,7 @@ function App() {
       <button className="menu-toggle" aria-label={open ? 'Cerrar menú' : 'Abrir menú'} aria-expanded={open} aria-controls="main-navigation" onClick={() => setOpen(!open)}>{open ? <X/> : <Menu/>}</button>
       <nav id="main-navigation" className={open ? 'nav nav-open' : 'nav'} aria-label="Navegación principal">
         {['Inicio','Servicios','Productos','Proyectos','Nosotros','Recursos','FAQ'].map((x,i)=><Link key={x} to={['/','/servicios','/productos','/proyectos','/nosotros','/recursos','/preguntas-frecuentes'][i]} onClick={close}>{x}</Link>)}
-        <Link className="nav-cta" to="/contacto" onClick={close}>Hablemos <ArrowUpRight size={16}/></Link>
+        <Link className="language-switch" to="/en" lang="en" onClick={close}>EN</Link><Link className="nav-cta" to="/contacto" onClick={close}>Hablemos <ArrowUpRight size={16}/></Link>
       </nav>
     </header>
 

@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect } from 'react'
 import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
 const HomePage = lazy(() => import('./pages/HomePage'))
+const EnglishPage = lazy(() => import('./pages/EnglishPage'))
 const InternalPage = lazy(() => import('./pages/InternalPage').then(module => ({ default: module.InternalPage })))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
 const DetailPage = lazy(() => import('./pages/DetailPage'))
@@ -19,6 +20,19 @@ import { SiteFooter, SiteHeader } from './components/SiteShell'
 import SectionLoader from './components/SectionLoader'
 
 const pageMeta: Record<string, { title: string; description: string }> = {
+  '/en': { title: 'Codexia Systems | We transform processes into solutions', description: 'Custom software, applied AI, digital applications and process automation.' },
+  '/en/services': { title: 'Services | Codexia Systems', description: 'Custom software, applied AI, digital applications and process automation.' },
+  '/en/products': { title: 'Products | Codexia Systems', description: 'Digital products and platforms by Codexia Systems.' },
+  '/en/projects': { title: 'Projects | Codexia Systems', description: 'Explore Codexia Systems projects and solutions.' },
+  '/en/about': { title: 'About | Codexia Systems', description: 'Our approach to useful, purposeful technology.' },
+  '/en/contact': { title: 'Contact | Codexia Systems', description: 'Tell us about your idea or project.' },
+  '/en/resources': { title: 'Knowledge center | Codexia Systems', description: 'Practical guidance for technology decisions.' },
+  '/en/faq': { title: 'FAQ | Codexia Systems', description: 'Answers about services, projects and support.' },
+  '/en/support': { title: 'Support | Codexia Systems', description: 'Get help with Codexia Systems products and projects.' },
+  '/en/how-we-work': { title: 'How we work | Codexia Systems', description: 'From discovery to continuous improvement.' },
+  '/en/portfolio': { title: 'Portfolio | Codexia Systems', description: 'Codexia Systems products and work in progress.' },
+  '/en/quote': { title: 'Project enquiry | Codexia Systems', description: 'Start a project brief with Codexia Systems.' },
+  '/en/privacy': { title: 'Privacy | Codexia Systems', description: 'How Codexia Systems handles enquiry information.' },
   '/': { title: 'Codexia Systems | Transformamos Procesos en Soluciones', description: 'Desarrollo de software, inteligencia artificial, aplicaciones y automatización para resolver necesidades reales.' },
   '/servicios': { title: 'Servicios | Codexia Systems', description: 'Desarrollo de software, inteligencia artificial, aplicaciones digitales y automatización de procesos.' },
   '/productos': { title: 'Productos | Codexia Systems', description: 'Conoce los productos digitales y plataformas que desarrollamos en Codexia Systems.' },
@@ -91,6 +105,19 @@ function RouteEffects() {
       document.head.appendChild(canonical)
     }
     canonical.href = `https://codexiasystems.dpdns.org${pathname === '/' ? '/' : pathname}`
+    document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(node => node.remove())
+    const enToEs: Record<string,string> = {
+      '/en':'/','/en/services':'/servicios','/en/products':'/productos','/en/projects':'/proyectos','/en/about':'/nosotros',
+      '/en/contact':'/contacto','/en/resources':'/recursos','/en/faq':'/preguntas-frecuentes','/en/support':'/soporte',
+      '/en/how-we-work':'/contratacion','/en/portfolio':'/portafolio','/en/quote':'/presupuesto','/en/privacy':'/privacidad'
+    }
+    const englishPath = pathname.startsWith('/en') ? pathname : Object.entries(enToEs).find(([,es])=>es===pathname)?.[0] || ''
+    const spanishPath = pathname.startsWith('/en') ? enToEs[pathname] || '' : pathname
+    if (englishPath && spanishPath && pageMeta[englishPath] && pageMeta[spanishPath]) {
+      for (const [lang, path] of [['en', englishPath], ['es', spanishPath], ['x-default', spanishPath]] as const) {
+        const alternate = document.createElement('link'); alternate.rel = 'alternate'; alternate.hreflang = lang; alternate.href = `https://codexiasystems.dpdns.org${path}`; document.head.appendChild(alternate)
+      }
+    }
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname])
   return null
@@ -101,7 +128,7 @@ function NotFound() {
 }
 
 function AppRoutes() {
-  return <><RouteEffects /><Suspense fallback={<SectionLoader />}><Routes>
+  return <><RouteEffects /><Suspense fallback={<SectionLoader />}><Routes>\n    <Route path="/en/*" element={<EnglishPage />} />
     <Route path="/" element={<HomePage />} />
     <Route path="/servicios" element={<InternalPage page="servicios" />} />
     <Route path="/productos" element={<InternalPage page="productos" />} />
