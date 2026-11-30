@@ -1,7 +1,6 @@
 import { lazy, Suspense, useEffect } from 'react'
-import { BrowserRouter, Link, Route, Routes, useLocation } from 'react-router-dom'
+import { BrowserRouter, Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 const HomePage = lazy(() => import('./pages/HomePage'))
-const EnglishPage = lazy(() => import('./pages/EnglishPage'))
 const InternalPage = lazy(() => import('./pages/InternalPage').then(module => ({ default: module.InternalPage })))
 const ContactPage = lazy(() => import('./pages/ContactPage'))
 const DetailPage = lazy(() => import('./pages/DetailPage'))
@@ -105,19 +104,6 @@ function RouteEffects() {
       document.head.appendChild(canonical)
     }
     canonical.href = `https://codexiasystems.dpdns.org${pathname === '/' ? '/' : pathname}`
-    document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(node => node.remove())
-    const enToEs: Record<string,string> = {
-      '/en':'/','/en/services':'/servicios','/en/products':'/productos','/en/projects':'/proyectos','/en/about':'/nosotros',
-      '/en/contact':'/contacto','/en/resources':'/recursos','/en/faq':'/preguntas-frecuentes','/en/support':'/soporte',
-      '/en/how-we-work':'/contratacion','/en/portfolio':'/portafolio','/en/quote':'/presupuesto','/en/privacy':'/privacidad'
-    }
-    const englishPath = pathname.startsWith('/en') ? pathname : Object.entries(enToEs).find(([,es])=>es===pathname)?.[0] || ''
-    const spanishPath = pathname.startsWith('/en') ? enToEs[pathname] || '' : pathname
-    if (englishPath && spanishPath && pageMeta[englishPath] && pageMeta[spanishPath]) {
-      for (const [lang, path] of [['en', englishPath], ['es', spanishPath], ['x-default', spanishPath]] as const) {
-        const alternate = document.createElement('link'); alternate.rel = 'alternate'; alternate.hreflang = lang; alternate.href = `https://codexiasystems.dpdns.org${path}`; document.head.appendChild(alternate)
-      }
-    }
     window.scrollTo({ top: 0, behavior: 'auto' })
   }, [pathname])
   return null
@@ -128,7 +114,7 @@ function NotFound() {
 }
 
 function AppRoutes() {
-  return <><RouteEffects /><Suspense fallback={<SectionLoader />}><Routes>\n    <Route path="/en/*" element={<EnglishPage />} />
+  return <><RouteEffects /><Suspense fallback={<SectionLoader />}><Routes>\n    <Route path="/en/*" element={<Navigate to="/" replace />} />
     <Route path="/" element={<HomePage />} />
     <Route path="/servicios" element={<InternalPage page="servicios" />} />
     <Route path="/productos" element={<InternalPage page="productos" />} />

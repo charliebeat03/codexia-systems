@@ -29,7 +29,7 @@ export function SiteHeader() {
         <Link onClick={closeMenu} to="/">Inicio</Link><Link onClick={closeMenu} to="/servicios">Servicios</Link><Link onClick={closeMenu} to="/productos">Productos</Link>
         <Link onClick={closeMenu} to="/proyectos">Proyectos</Link><Link onClick={closeMenu} to="/portafolio">Portafolio</Link><Link onClick={closeMenu} to="/nosotros">Nosotros</Link>
         <Link onClick={closeMenu} to="/recursos">Recursos</Link><Link onClick={closeMenu} to="/preguntas-frecuentes">FAQ</Link>
-        <Link onClick={closeMenu} className="language-switch" to="/en" lang="en">EN</Link><Link onClick={closeMenu} className="nav-cta" to="/contacto">Hablemos <ArrowUpRight size={16} /></Link>
+        <Link onClick={closeMenu} className="nav-cta" to="/contacto">Hablemos <ArrowUpRight size={16} /></Link>
       </nav>
     </header>
   </>
