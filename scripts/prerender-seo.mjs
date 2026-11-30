@@ -4,7 +4,7 @@ import { dirname, join } from 'node:path'
 const origin = 'https://codexiasystems.dpdns.org'
 const organizationId = origin + '/#organization'
 
-const pages = [
+const allPages = [
   { path: '/', lang: 'es', title: 'Codexia Systems | Desarrollo de software y soluciones digitales', description: 'Codexia Systems desarrolla software a medida, aplicaciones web, inteligencia artificial aplicada y automatización de procesos para empresas y emprendimientos.', heading: 'Transformamos procesos en soluciones.', intro: 'Diseñamos y desarrollamos soluciones digitales que conectan tecnología con necesidades concretas. Creamos software, aplicaciones y herramientas útiles para simplificar procesos y ayudar a organizaciones a avanzar.', sections: [['Desarrollo de software a medida','Aplicaciones web, sistemas de gestión e integraciones diseñadas alrededor de los procesos reales de cada negocio.'],['Inteligencia artificial aplicada','Asistentes, búsqueda de información y automatización inteligente cuando aportan valor medible.'],['Aplicaciones y plataformas digitales','Experiencias web, móviles y PWA accesibles, adaptables y preparadas para evolucionar.'],['Automatización de procesos','Conectamos tareas, datos y herramientas para reducir operaciones repetitivas.']] },
   { path: '/servicios', lang: 'es', title: 'Servicios de desarrollo de software, IA y automatización | Codexia Systems', description: 'Servicios de desarrollo de software a medida, inteligencia artificial aplicada, aplicaciones digitales y automatización de procesos.', heading: 'Servicios tecnológicos para resolver necesidades reales.', intro: 'Codexia Systems ofrece servicios digitales con un enfoque práctico: comprender el problema, definir el alcance y construir una solución útil y sostenible.', sections: [['Software a medida','Sistemas de gestión, aplicaciones web e integraciones adaptadas a cada organización.'],['Inteligencia artificial','Soluciones de IA para organizar información, asistir tareas y mejorar flujos de trabajo.'],['Aplicaciones y plataformas','Productos web, móviles y progresivos centrados en la experiencia de las personas.'],['Automatización','Flujos de trabajo que conectan herramientas y reducen tareas manuales.']] },
   { path: '/servicios/desarrollo-de-software', lang: 'es', title: 'Desarrollo de software a medida | Codexia Systems', description: 'Desarrollo de aplicaciones web, sistemas de gestión e integraciones de software adaptadas a los procesos de empresas y emprendimientos.', heading: 'Desarrollo de software a medida.', intro: 'Creamos herramientas digitales que responden a procesos concretos. El alcance se define según los usuarios, las operaciones y los objetivos de cada proyecto.', sections: [['Aplicaciones web','Interfaces adaptables para equipos, clientes y operaciones.'],['Sistemas de gestión','Herramientas para organizar información, procesos, inventarios y tareas.'],['Integraciones','Conexión entre servicios y datos para reducir trabajo duplicado.']] },
@@ -44,16 +44,11 @@ const pages = [
   { path: '/en/portfolio', lang: 'en', title: 'Products and projects portfolio | Codexia Systems', description: 'Explore the Codexia Systems portfolio and see delivered projects and work in progress.', heading: 'Codexia Systems portfolio.', intro: 'A transparent overview of products, projects and areas of work.', sections: [['World Tree Shop','Developed digital catalogue.'],['BeautyFlow','Platform in development.'],['Business systems','Tailored software solutions.']] },
   { path: '/en/quote', lang: 'en', title: 'Request a software project quote | Codexia Systems', description: 'Prepare an initial enquiry about the scope, features and budget for your digital project.', heading: 'Request a project quote.', intro: 'A useful brief explains the problem, who will use the solution and the outcome that matters.', sections: [['Goal','Explain what you want to improve or build.'],['Features','List the essential requirements.'],['Timeline','Share a target date if you have one.']] },
   { path: '/en/privacy', lang: 'en', title: 'Privacy and data | Codexia Systems', description: 'Learn how information submitted through Codexia Systems forms is used.', heading: 'Privacy and data.', intro: 'Only share information needed to respond to your enquiry or manage project-related communication.', sections: [['Contact details','Used to respond to and follow up on enquiries.'],['Questions','Contact Codexia Systems about information associated with your request.']] },
-]
+ ]
+const pages = allPages.filter(page => page.lang === 'es')
 
 const escapeHtml = (value) => String(value).replace(/[&<>"']/g, char => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[char])
-const pairs = [
-  ['/', '/en'], ['/servicios', '/en/services'], ['/productos', '/en/products'],
-  ['/proyectos', '/en/projects'], ['/nosotros', '/en/about'], ['/contacto', '/en/contact'],
-  ['/recursos', '/en/resources'], ['/preguntas-frecuentes', '/en/faq'], ['/soporte', '/en/support'],
-  ['/contratacion', '/en/how-we-work'], ['/portafolio', '/en/portfolio'],
-  ['/presupuesto', '/en/quote'], ['/privacidad', '/en/privacy'],
-]
+const pairs = []
 const alternates = new Map()
 for (const [es, en] of pairs) { alternates.set(es, { es, en }); alternates.set(en, { es, en }) }
 
@@ -65,7 +60,7 @@ function renderPage(page) {
     '@context': 'https://schema.org',
     '@graph': [
       { '@type': 'Organization', '@id': organizationId, name: 'Codexia Systems', url: origin + '/', description: 'Custom software development, web and mobile applications, applied artificial intelligence and process automation.', slogan: 'Transformamos Procesos en Soluciones', knowsAbout: ['Custom software development', 'Web applications', 'Applied artificial intelligence', 'Process automation'], areaServed: ['Cuba', 'Worldwide'] },
-      { '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/', name: 'Codexia Systems', alternateName: 'Codexia', inLanguage: ['es', 'en'], publisher: { '@id': organizationId } },
+      { '@type': 'WebSite', '@id': origin + '/#website', url: origin + '/', name: 'Codexia Systems', alternateName: 'Codexia', inLanguage: ['es'], publisher: { '@id': organizationId } },
       { '@type': 'WebPage', '@id': canonical + '#webpage', url: canonical, name: page.title, description: page.description, inLanguage: page.lang, isPartOf: { '@id': origin + '/#website' }, about: { '@id': organizationId } }
     ]
   }
