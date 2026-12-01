@@ -286,3 +286,15 @@
 @media (prefers-reduced-motion: reduce) {
   .crm-shell *, .crm-shell *::before, .crm-shell *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
 }
+
+
+/* Estado confirmado del rechazo: distinguirlo de los errores de entrega. */
+.crm-rejection-summary.crm-rejection-confirmed {
+  border-color: rgba(52,190,130,.28);
+  background: rgba(30,110,75,.12);
+  color: var(--ink,#17221f);
+}
+.crm-rejection-summary.crm-rejection-confirmed p,
+.crm-rejection-summary.crm-rejection-confirmed small {
+  color: var(--muted,#66736d);
+}

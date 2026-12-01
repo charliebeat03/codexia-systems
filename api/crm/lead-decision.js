@@ -122,5 +122,5 @@ export default async function handler(req, res) {
     summary: 'Solicitud de ' + lead.name + ' (' + lead.email + ') rechazada. Motivo: ' + reason + (email.sent ? '. Mailjet aceptó el aviso.' : '. Aviso pendiente: ' + email.error),
   })
   if (logError) console.error('[crm-lead-decision] Could not write activity log:', logError.code || 'unknown')
-  return res.status(200).json({ ok: true, rejected: true, emailSent: email.sent, deliveryStatus: email.sent ? 'accepted_by_provider' : 'failed', message: email.sent ? 'Mailjet aceptó el correo para su procesamiento. Esto no confirma que haya llegado a la bandeja del destinatario.' : 'El correo no fue aceptado por Mailjet.', messageUuid: email.messageUuid || null, messageId: email.messageId || null, emailError: email.sent ? null : email.error })
+  return res.status(200).json({ ok: true, rejected: true, emailSent: email.sent, deliveryStatus: email.sent ? 'accepted_by_provider' : 'failed', message: email.sent ? 'La solicitud fue rechazada y Mailjet aceptó el correo para su envío.' : 'La solicitud fue rechazada, pero Mailjet no aceptó el correo.', messageUuid: email.messageUuid || null, messageId: email.messageId || null, emailError: email.sent ? null : email.error })
 }
