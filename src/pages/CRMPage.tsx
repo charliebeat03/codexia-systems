@@ -69,6 +69,8 @@ export default function CRMPage() {
   const [leadView,setLeadView] = useState<'active'|'rejected'>('active')
   const [rejectingLeadId,setRejectingLeadId] = useState<string|null>(null)
   const [leadRejectReason,setLeadRejectReason] = useState('')
+  const [acceptingLeadId,setAcceptingLeadId] = useState<string|null>(null)
+  const [leadAcceptancePhone,setLeadAcceptancePhone] = useState('')
   const [leadDecisionAction,setLeadDecisionAction] = useState<'reject'|'revoke_acceptance'|'cancel'>('reject')
   const [search,setSearch] = useState('')
   const [busy,setBusy] = useState(false)
@@ -153,7 +155,7 @@ export default function CRMPage() {
     setContactForm({contact_type:'individual',display_name:'',organization_name:'',email:'',phone:'',address:'',tax_id:'',city:'',country:'',notes:''});setEditingContactId(null)
     await finish(editingContactId?'Contacto actualizado correctamente.':'Contacto creado correctamente.')
   }
-  async function decideLead(lead:Lead, action:'approve'|'reject'|'notify'|'revoke_acceptance'|'cancel'|'resend_acceptance'|'resend_reversal') {
+  async function decideLead(lead:Lead, action:'approve'|'reject'|'notify'|'revoke_acceptance'|'cancel'|'resend_acceptance'|'resend_reversal', phone='') {
     if(!session?.access_token||!admin)return
     const reason=leadRejectReason.trim()
     if(['reject','revoke_acceptance','cancel'].includes(action)&&reason.length<8){setError('Indica un motivo de al menos 8 caracteres.');return}
@@ -169,10 +171,10 @@ export default function CRMPage() {
     if(!window.confirm(prompts[action]))return
     setBusy(true);setError('');setNotice('')
     try {
-      const response=await fetch('/api/crm/lead-decision',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({leadId:lead.id,action,reason})})
+      const response=await fetch('/api/crm/lead-decision',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({leadId:lead.id,action,reason,phone:phone.trim()||null})})
       const result=await response.json().catch(()=>({}))
       if(!response.ok||!result.ok)throw new Error(result.error||'No se pudo completar la acción.')
-      setRejectingLeadId(null);setLeadRejectReason('')
+      setRejectingLeadId(null);setLeadRejectReason('');setAcceptingLeadId(null);setLeadAcceptancePhone('')
       await load()
       setNotice(result.emailSent?result.message:result.message+' '+(result.emailError||''))
     } catch(cause){setError(cause instanceof Error?cause.message:'No se pudo completar la acción.')}
@@ -368,7 +370,7 @@ export default function CRMPage() {
         {lead.contact_id&&<span className="crm-stage won">Contacto: {contactName(lead.contact_id)}</span>}
         {lead.status==='rejected'&&admin&&(!lead.rejection_email_sent_at||['bounced','blocked','spam','deferred'].includes(lead.rejection_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'notify')}><Mail size={14}/> Reintentar correo</button>}
         {['new','reviewing','proposal'].includes(lead.status)&&admin&&<>
-          <button type="button" className="crm-button primary small" disabled={busy} onClick={()=>void decideLead(lead,'approve')}><Check size={14}/> Aceptar solicitud</button>
+          <button type="button" className="crm-button primary small" disabled={busy} onClick={()=>{setAcceptingLeadId(acceptingLeadId===lead.id?null:lead.id);setLeadAcceptancePhone('');setRejectingLeadId(null)}}><Check size={14}/> Aceptar solicitud</button>
           <button type="button" className="crm-button danger small" disabled={busy} onClick={()=>{setLeadDecisionAction('reject');setRejectingLeadId(rejectingLeadId===lead.id?null:lead.id);setLeadRejectReason('')}}>Rechazar</button>
         </>}
         {lead.status==='accepted'&&admin&&<>
@@ -378,6 +380,12 @@ export default function CRMPage() {
         </>}
         {['acceptance_revoked','cancelled'].includes(lead.status)&&admin&&(!lead.reversal_email_sent_at||['bounced','blocked','spam','deferred'].includes(lead.reversal_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'resend_reversal')}><Mail size={14}/> Reintentar aviso</button>}
       </div>
+      {acceptingLeadId===lead.id&&<form className="crm-acceptance-form" onSubmit={e=>{e.preventDefault();void decideLead(lead,'approve',leadAcceptancePhone)}}>
+        <b>Datos del nuevo contacto</b>
+        <p>El cliente se registrará con sus datos de la solicitud. Puedes añadir un teléfono ahora o dejarlo vacío y completarlo más adelante.</p>
+        <label>Teléfono (opcional)<input type="tel" inputMode="tel" autoComplete="tel" maxLength={40} value={leadAcceptancePhone} onChange={e=>setLeadAcceptancePhone(e.target.value)} placeholder="Ej. +53 5XXXXXXX"/></label>
+        <div className="crm-form-actions"><button className="crm-button primary" disabled={busy}><Check size={15}/>{busy?'Aceptando…':'Aceptar y enviar confirmación'}</button><button type="button" className="crm-button secondary" onClick={()=>{setAcceptingLeadId(null);setLeadAcceptancePhone('')}}>Volver</button></div>
+      </form>}
       {rejectingLeadId===lead.id&&<form className="crm-rejection-form" onSubmit={e=>{e.preventDefault();void decideLead(lead,leadDecisionAction)}}>
         <label>{leadDecisionAction==='reject'?'Motivo que recibirá el cliente':leadDecisionAction==='revoke_acceptance'?'Motivo por el que se anula la aceptación':'Motivo de la cancelación'}<textarea required minLength={8} maxLength={1200} rows={3} value={leadRejectReason} onChange={e=>setLeadRejectReason(e.target.value)} placeholder="Explica de forma clara y respetuosa el motivo…"/></label>
         <div className="crm-form-actions"><button className={leadDecisionAction==='reject'?'crm-button danger':'crm-button warning'} disabled={busy||leadRejectReason.trim().length<8}><Mail size={15}/>{busy?'Procesando…':leadDecisionAction==='reject'?'Rechazar y enviar correo':leadDecisionAction==='revoke_acceptance'?'Anular y notificar':'Cancelar y notificar'}</button><button type="button" className="crm-button secondary" onClick={()=>{setRejectingLeadId(null);setLeadRejectReason('')}}>Volver</button></div>
