@@ -78,7 +78,7 @@ export default function PortalPage() {
 
   useEffect(()=>{ if (user && configured) void load() },[user,configured,load])
   useEffect(()=>{
-    if (!admin || !session || tab!=='users') return
+    if (!admin || !session) return
     const refreshInvitations = async () => {
       try {
         const response = await fetch('/api/invitations', { method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token}, body:JSON.stringify({action:'list'}) })
@@ -94,7 +94,7 @@ export default function PortalPage() {
     }
     const timer = window.setInterval(()=>void refreshInvitations(), 20000)
     return ()=>window.clearInterval(timer)
-  },[admin,session,tab,invitations])
+  },[admin,session,invitations])
   useEffect(()=>{ if (!selectedProject && projects[0]) setSelectedProject(projects[0].id) },[projects,selectedProject])
   const selected = useMemo(()=>projects.find(project=>project.id===selectedProject) || projects[0] || null,[projects,selectedProject])
   const visibleUpdates = useMemo(()=>updates.filter(update=>update.project_id===selected?.id),[updates,selected])
