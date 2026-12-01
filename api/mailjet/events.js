@@ -44,25 +44,45 @@ export default async function handler(req, res) {
     const eventType = clean(event.event, 30).toLowerCase()
     const status = statusMap[eventType]
     if (!status) continue
-    const customId = clean(event.CustomID || event.custom_id, 64)
+    const customId = clean(event.CustomID || event.custom_id, 120)
     const messageGuid = clean(event.Message_GUID || event.MessageUUID, 100)
     const messageId = clean(event.MessageID || event.mj_message_id, 80)
     const eventAt = Number(event.time)
-    const update = {
-      rejection_email_delivery_status: status,
-      rejection_email_event_at: Number.isFinite(eventAt) && eventAt > 0 ? new Date(eventAt * 1000).toISOString() : new Date().toISOString(),
-      rejection_email_delivery_detail: clean(event.error || event.smtp_reply || event.error_related_to || '', 500) || null,
-    }
-    let query = admin.from('leads').update(update)
-    if (/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(customId)) {
-      query = query.eq('id', customId)
-    } else if (messageGuid) {
-      query = query.eq('rejection_email_message_uuid', messageGuid)
-    } else if (messageId) {
-      query = query.eq('rejection_email_message_id', messageId)
-    } else {
+    const detail = clean(event.error || event.smtp_reply || event.error_related_to || '', 500) || null
+    const updateFor = prefix => ({
+      [prefix + '_email_delivery_status']: status,
+      [prefix + '_email_event_at']: Number.isFinite(eventAt) && eventAt > 0 ? new Date(eventAt * 1000).toISOString() : new Date().toISOString(),
+      [prefix + '_email_delivery_detail']: detail,
+    })
+
+    let query = null
+    const acceptance = customId.match(/^lead-acceptance:([0-9a-f-]{36})$/i)
+    const reversal = customId.match(/^lead-reversal:([0-9a-f-]{36})$/i)
+    const legacyLeadId = customId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
+
+    if (acceptance) query = admin.from('leads').update(updateFor('acceptance')).eq('id', acceptance[1])
+    else if (reversal) query = admin.from('leads').update(updateFor('reversal')).eq('id', reversal[1])
+    else if (legacyLeadId) query = admin.from('leads').update(updateFor('rejection')).eq('id', legacyLeadId[0])
+    else if (messageGuid || messageId) {
+      const candidates = [
+        ['rejection','rejection_email_message_uuid','rejection_email_message_id'],
+        ['acceptance','acceptance_email_message_uuid','acceptance_email_message_id'],
+        ['reversal','reversal_email_message_uuid','reversal_email_message_id'],
+      ]
+      for (const [prefix,guidColumn,idColumn] of candidates) {
+        if (messageGuid) {
+          const result = await admin.from('leads').update(updateFor(prefix)).eq(guidColumn,messageGuid)
+          if (result.error) { console.error('[mailjet-events] Could not persist event:', result.error.code || 'unknown'); return res.status(500).json({ error: 'Could not persist event' }) }
+        }
+        if (messageId) {
+          const result = await admin.from('leads').update(updateFor(prefix)).eq(idColumn,messageId)
+          if (result.error) { console.error('[mailjet-events] Could not persist event:', result.error.code || 'unknown'); return res.status(500).json({ error: 'Could not persist event' }) }
+        }
+      }
+      processed += 1
       continue
-    }
+    } else continue
+
     const { error } = await query
     if (error) {
       console.error('[mailjet-events] Could not persist event:', error.code || 'unknown')

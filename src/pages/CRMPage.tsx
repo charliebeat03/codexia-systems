@@ -7,7 +7,7 @@ import { isAdminRole, isStaffRole, supabase } from '../lib/supabase'
 import './crm-page.css'
 
 type Contact = { id:string; contact_type:'company'|'small_business'|'individual'; display_name:string; organization_name:string|null; email:string|null; phone:string|null; address:string|null; tax_id:string|null; city:string|null; country:string|null; notes:string|null; created_at:string }
-type Lead = { id:string; name:string; email:string; organization:string|null; service:string; budget:string|null; timing:string|null; details:string; features:string|null; status:string; contact_id:string|null; created_at:string; rejection_reason?:string|null; rejection_email_sent_at?:string|null; rejection_email_delivery_status?:string|null; rejection_email_event_at?:string|null; rejection_email_delivery_detail?:string|null }
+type Lead = { id:string; name:string; email:string; organization:string|null; service:string; budget:string|null; timing:string|null; details:string; features:string|null; status:string; contact_id:string|null; contact_created_by_acceptance?:boolean; created_at:string; rejection_reason?:string|null; rejection_email_sent_at?:string|null; rejection_email_delivery_status?:string|null; rejection_email_event_at?:string|null; rejection_email_delivery_detail?:string|null; acceptance_email_sent_at?:string|null; acceptance_email_delivery_status?:string|null; acceptance_email_event_at?:string|null; acceptance_email_delivery_detail?:string|null; reversal_email_sent_at?:string|null; reversal_email_delivery_status?:string|null; reversal_email_event_at?:string|null; reversal_email_delivery_detail?:string|null }
 type Opportunity = { id:string; contact_id:string; title:string; description:string|null; stage:string; estimated_value:number|null; currency:string; probability:number; expected_close_date:string|null; project_id:string|null; created_at:string }
 type PortalProfile = { id:string; email:string; display_name:string; role:string }
 type Task = { id:string; contact_id:string|null; opportunity_id:string|null; title:string; priority:string; status:string; due_at:string|null; assigned_to:string|null }
@@ -16,6 +16,7 @@ type Service = { id:string; code:string; name:string; min_price:number|null; max
 type Quote = { id:string; quote_number:number; contact_id:string; opportunity_id:string|null; status:string; currency:string; subtotal:number; discount:number; total:number; valid_until:string|null; notes:string|null; rejection_reason?:string|null; rejection_email_sent_at?:string|null; created_at:string }
 type QuoteItem = { id:string; quote_id:string; service_id:string|null; description:string; quantity:number; unit_price:number; line_total:number; sort_order:number }
 type QuoteDraftItem = { description:string; quantity:string; unit_price:string }
+type LeadHistory = { id:string; lead_id:string; from_status:string|null; to_status:string; action:string; reason:string|null; actor_id:string|null; created_at:string; email_status:string|null }
 
 const tabs = [
   {id:'overview',label:'Resumen',icon:BriefcaseBusiness},
@@ -55,6 +56,7 @@ export default function CRMPage() {
   const [contacts,setContacts] = useState<Contact[]>([])
   const [portalProfiles,setPortalProfiles] = useState<PortalProfile[]>([])
   const [leads,setLeads] = useState<Lead[]>([])
+  const [leadHistory,setLeadHistory] = useState<LeadHistory[]>([])
   const [opportunities,setOpportunities] = useState<Opportunity[]>([])
   const [tasks,setTasks] = useState<Task[]>([])
   const [activities,setActivities] = useState<ActivityRow[]>([])
@@ -67,6 +69,7 @@ export default function CRMPage() {
   const [leadView,setLeadView] = useState<'active'|'rejected'>('active')
   const [rejectingLeadId,setRejectingLeadId] = useState<string|null>(null)
   const [leadRejectReason,setLeadRejectReason] = useState('')
+  const [leadDecisionAction,setLeadDecisionAction] = useState<'reject'|'revoke_acceptance'|'cancel'>('reject')
   const [search,setSearch] = useState('')
   const [busy,setBusy] = useState(false)
   const [error,setError] = useState('')
@@ -103,11 +106,12 @@ export default function CRMPage() {
         db.from('leads').select('*').order('created_at',{ascending:false}).limit(500),
         db.from('profiles').select('id,email,display_name,role').order('display_name'),
         db.from('crm_quote_items').select('*').order('sort_order'),
+        db.from('crm_lead_status_history').select('id,lead_id,from_status,to_status,action,reason,actor_id,created_at,email_status').order('created_at',{ascending:false}).limit(1000),
       ])
       const failed = results.find((r:any)=>r.error)
       if (failed?.error) throw failed.error
       setContacts(results[0].data||[]); setOpportunities(results[1].data||[]); setTasks(results[2].data||[])
-      setActivities(results[3].data||[]); setServices(results[4].data||[]); setQuotes(results[5].data||[]); setLeads(results[6].data||[]); setPortalProfiles(results[7].data||[]); setQuoteItems(results[8].data||[])
+      setActivities(results[3].data||[]); setServices(results[4].data||[]); setQuotes(results[5].data||[]); setLeads(results[6].data||[]); setPortalProfiles(results[7].data||[]); setQuoteItems(results[8].data||[]); setLeadHistory(results[9].data||[])
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar el CRM. Comprueba la conexión y los permisos.')
     } finally { setBusy(false) }
@@ -125,6 +129,8 @@ export default function CRMPage() {
 
   const filteredContacts = useMemo(()=>contacts.filter(c=>[c.display_name,c.organization_name,c.email,c.phone,c.city].join(' ').toLowerCase().includes(search.toLowerCase())),[contacts,search])
   const visibleLeads = leads.filter(lead => leadView === 'rejected' ? lead.status === 'rejected' : lead.status !== 'rejected')
+  const leadStatusLabel = (status:string) => ({new:'Nueva',reviewing:'En revisión',proposal:'Con propuesta',accepted:'Aceptada',acceptance_revoked:'Aceptación anulada',cancelled:'Cancelada',rejected:'Rechazada',won:'Ganada',closed:'Cerrada'} as Record<string,string>)[status] || status
+  const leadHistoryLabel = (action:string) => ({approve:'Solicitud aceptada',reject:'Solicitud rechazada',revoke_acceptance:'Aceptación anulada',cancel:'Solicitud cancelada',resend_acceptance:'Correo de aceptación reenviado',resend_reversal:'Correo de corrección/cancelación reenviado',resend_rejection:'Correo de rechazo reenviado'} as Record<string,string>)[action] || action
   const contactName = (id:string|null) => contacts.find(c=>c.id===id)?.display_name || 'Contacto'
   const openTasks = tasks.filter(t=>t.status==='pending'||t.status==='in_progress')
   const won = opportunities.filter(o=>o.stage==='won')
@@ -146,12 +152,20 @@ export default function CRMPage() {
     setContactForm({contact_type:'individual',display_name:'',organization_name:'',email:'',phone:'',address:'',tax_id:'',city:'',country:'',notes:''});setEditingContactId(null)
     await finish(editingContactId?'Contacto actualizado correctamente.':'Contacto creado correctamente.')
   }
-  async function decideLead(lead:Lead, action:'reject'|'notify') {
+  async function decideLead(lead:Lead, action:'approve'|'reject'|'notify'|'revoke_acceptance'|'cancel'|'resend_acceptance'|'resend_reversal') {
     if(!session?.access_token||!admin)return
     const reason=leadRejectReason.trim()
-    if(action==='reject'&&reason.length<8){setError('Indica un motivo de al menos 8 caracteres.');return}
-    const prompt=action==='reject'?'¿Rechazar esta consulta y enviar el motivo por correo?':'¿Reintentar el envío del correo de rechazo?'
-    if(!window.confirm(prompt))return
+    if(['reject','revoke_acceptance','cancel'].includes(action)&&reason.length<8){setError('Indica un motivo de al menos 8 caracteres.');return}
+    const prompts:Record<string,string>={
+      approve:'¿Aceptar esta solicitud, crear o vincular su contacto y enviar la confirmación al cliente?',
+      reject:'¿Rechazar esta solicitud y enviar el motivo por correo?',
+      notify:'¿Reintentar el envío del correo de rechazo?',
+      revoke_acceptance:'¿Anular la aceptación? Se conservará el historial y se enviará una corrección al cliente.',
+      cancel:'¿Cancelar esta solicitud ya aceptada? El contacto permanecerá en el CRM y se notificará al cliente.',
+      resend_acceptance:'¿Reintentar el correo de aceptación?',
+      resend_reversal:'¿Reintentar el correo de actualización?',
+    }
+    if(!window.confirm(prompts[action]))return
     setBusy(true);setError('');setNotice('')
     try {
       const response=await fetch('/api/crm/lead-decision',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({leadId:lead.id,action,reason})})
@@ -159,28 +173,9 @@ export default function CRMPage() {
       if(!response.ok||!result.ok)throw new Error(result.error||'No se pudo completar la acción.')
       setRejectingLeadId(null);setLeadRejectReason('')
       await load()
-      setNotice(result.emailSent?'Consulta rechazada. El correo fue enviado al cliente mediante Mailjet.':'La consulta quedó rechazada, pero no se pudo enviar el correo: '+(result.emailError||'error desconocido'))
+      setNotice(result.emailSent?result.message:result.message+' '+(result.emailError||''))
     } catch(cause){setError(cause instanceof Error?cause.message:'No se pudo completar la acción.')}
     finally{setBusy(false)}
-  }
-  async function convertLeadToContact(lead:Lead) {
-    if(!supabase||!user||!admin||lead.contact_id)return
-    setBusy(true);setError('')
-    const db=supabase as any
-    const {data,error:e1}=await db.from('crm_contacts').insert({
-      contact_type:lead.organization?'small_business':'individual',
-      display_name:lead.name,
-      organization_name:lead.organization||null,
-      email:lead.email,
-      source:'quote_form',
-      notes:[`Servicio solicitado: ${lead.service}`,lead.budget?`Presupuesto orientativo: ${lead.budget}`:null,lead.timing?`Plazo: ${lead.timing}`:null,lead.details,lead.features?`Necesidades: ${lead.features}`:null].filter(Boolean).join('\n\n'),
-      created_by:user.id,
-    }).select('id').single()
-    if(e1){setBusy(false);setError(e1.message);return}
-    const {error:e2}=await db.from('leads').update({contact_id:data.id}).eq('id',lead.id)
-    setBusy(false)
-    if(e2){await db.from('crm_contacts').delete().eq('id',data.id);setError('No se pudo vincular la consulta. Se revirtió el contacto creado: '+e2.message);await load();return}
-    await finish('Consulta convertida en contacto y vinculada al CRM.')
   }
   async function createOpportunity(e:FormEvent) {
     e.preventDefault(); if(!supabase||!user||!admin)return
@@ -368,7 +363,26 @@ export default function CRMPage() {
       <section className="crm-panel"><div className="crm-panel-head"><h2>Próximas tareas</h2><button onClick={()=>navigateTab('tasks')}>Ver todas</button></div>{openTasks.slice(0,6).map(t=><div className="crm-task-row" key={t.id}><span className={'crm-priority '+t.priority}/><div><strong>{t.title}</strong><small>{contactName(t.contact_id)} · {dateText(t.due_at)}</small></div><span className="crm-muted">{taskStates.find(s=>s.value===t.status)?.label}</span></div>)}{!openTasks.length&&<p className="crm-empty">No hay tareas pendientes. Buen momento para planificar.</p>}</section></div>
       <section className="crm-panel"><div className="crm-panel-head"><h2>Acciones rápidas</h2></div><div className="crm-quick-actions"><button onClick={()=>{navigateTab('contacts');setShowForm(true)}}><Users/>Nuevo contacto</button><button onClick={()=>{navigateTab('opportunities');setShowForm(true)}}><BadgeDollarSign/>Nueva oportunidad</button><button onClick={()=>{navigateTab('tasks');setShowForm(true)}}><ClipboardList/>Crear tarea</button><button onClick={()=>{navigateTab('quotes');setShowForm(true)}}><FileText/>Nuevo presupuesto</button></div></section>
     </section>}
-    {tab==='leads'&&<section className="crm-content"><div className="crm-section-head"><div><h2>{leadView==='active'?'Consultas activas':'Consultas rechazadas'}</h2><p>{leadView==='active'?'Solicitudes pendientes de seguimiento. Las rechazadas se conservan en el archivo.':'Historial de solicitudes rechazadas y estado de sus notificaciones.'}</p></div><div className="crm-head-actions"><span className="crm-muted">{visibleLeads.length} {visibleLeads.length===1?'consulta':'consultas'}</span><div className="crm-view-switch"><button type="button" className={leadView==='active'?'active':''} onClick={()=>setLeadView('active')}>Activas ({leads.filter(x=>x.status!=='rejected').length})</button><button type="button" className={leadView==='rejected'?'active':''} onClick={()=>setLeadView('rejected')}>Archivo ({leads.filter(x=>x.status==='rejected').length})</button></div></div></div><div className="crm-card-list">{visibleLeads.map(lead=><article className="crm-record-card" key={lead.id}><div className="crm-record-main"><span className="crm-record-kicker">{lead.service} · {dateText(lead.created_at)} · <b>{lead.status==='rejected'?'Rechazada':lead.status==='reviewing'?'En revisión':lead.status==='proposal'?'Con propuesta':lead.status==='won'?'Aceptada':'Nueva'}</b></span><h3>{lead.name}</h3><p>{lead.email}{lead.organization?' · '+lead.organization:''}{lead.budget?' · '+lead.budget:''}</p><p>{lead.details}</p>{lead.features&&<p><b>Funciones:</b> {lead.features}</p>}{lead.status==='rejected'&&<div className={'crm-rejection-summary '+(lead.rejection_email_sent_at&&! ['bounced','blocked','spam'].includes(lead.rejection_email_delivery_status||'')?'crm-rejection-confirmed':'')}><b>Motivo:</b><p>{(lead as any).rejection_reason||'No hay un motivo guardado.'}</p><small>{lead.rejection_email_delivery_status==='sent_to_recipient_server'?'Servidor del destinatario aceptó el correo'+(lead.rejection_email_event_at?' el '+dateText(lead.rejection_email_event_at):'')+'.':lead.rejection_email_delivery_status==='accepted_by_mailjet'?'Correo enviado mediante Mailjet el '+dateText(lead.rejection_email_sent_at)+'.':lead.rejection_email_delivery_status==='deferred'?'Mailjet aplazó temporalmente la entrega.':lead.rejection_email_delivery_status==='bounced'?'Correo rebotado: '+(lead.rejection_email_delivery_detail||'revisa la actividad de Mailjet')+'.':lead.rejection_email_delivery_status==='blocked'?'Mailjet bloqueó la entrega: '+(lead.rejection_email_delivery_detail||'revisa la actividad de Mailjet')+'.':lead.rejection_email_delivery_status==='spam'?'El destinatario o su proveedor reportó el correo como spam.':lead.rejection_email_sent_at?'Correo enviado mediante Mailjet el '+dateText(lead.rejection_email_sent_at)+'.':'No consta aceptación de Mailjet para el correo.'}</small></div>}</div><div className="crm-record-controls">{lead.contact_id&&<span className="crm-stage won">Vinculada: {contactName(lead.contact_id)}</span>}{lead.status==='rejected'?admin&&(!lead.rejection_email_sent_at||['bounced','blocked','spam'].includes(lead.rejection_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'notify')}><Mail size={14}/> Reintentar correo</button>:<>{admin&&<button type="button" className="crm-button danger small" disabled={busy} onClick={()=>{setRejectingLeadId(rejectingLeadId===lead.id?null:lead.id);setLeadRejectReason('')}}>Rechazar consulta</button>}{lead.contact_id?null:admin?<button className="crm-button primary" disabled={busy} onClick={()=>void convertLeadToContact(lead)}>Convertir en contacto</button>:<span className="crm-muted">Sin convertir</span>}</>}</div>{rejectingLeadId===lead.id&&<form className="crm-rejection-form" onSubmit={e=>{e.preventDefault();void decideLead(lead,'reject')}}><label>Motivo que recibirá el cliente<textarea required minLength={8} maxLength={1200} rows={3} value={leadRejectReason} onChange={e=>setLeadRejectReason(e.target.value)} placeholder="Explica de forma clara y respetuosa el motivo…"/></label><div className="crm-form-actions"><button className="crm-button danger" disabled={busy||leadRejectReason.trim().length<8}><Mail size={15}/>{busy?'Procesando…':'Rechazar y enviar correo'}</button><button type="button" className="crm-button secondary" onClick={()=>{setRejectingLeadId(null);setLeadRejectReason('')}}>Cancelar</button></div></form>}</article>)}{!visibleLeads.length&&<p className="crm-empty">{leadView==='active'?'No hay consultas activas.':'Todavía no hay consultas rechazadas.'}</p>}</div></section>}
+    {tab==='leads'&&<section className="crm-content"><div className="crm-section-head"><div><h2>{leadView==='active'?'Consultas activas':'Consultas rechazadas'}</h2><p>{leadView==='active'?'Solicitudes pendientes de seguimiento. Las rechazadas se conservan en el archivo.':'Historial de solicitudes rechazadas y estado de sus notificaciones.'}</p></div><div className="crm-head-actions"><span className="crm-muted">{visibleLeads.length} {visibleLeads.length===1?'consulta':'consultas'}</span><div className="crm-view-switch"><button type="button" className={leadView==='active'?'active':''} onClick={()=>setLeadView('active')}>Activas ({leads.filter(x=>x.status!=='rejected').length})</button><button type="button" className={leadView==='rejected'?'active':''} onClick={()=>setLeadView('rejected')}>Archivo ({leads.filter(x=>x.status==='rejected').length})</button></div></div></div><div className="crm-card-list">{visibleLeads.map(lead=><article className="crm-record-card" key={lead.id}><div className="crm-record-main"><span className="crm-record-kicker">{lead.service} · {dateText(lead.created_at)} · <b>{leadStatusLabel(lead.status)}</b></span><h3>{lead.name}</h3><p>{lead.email}{lead.organization?' · '+lead.organization:''}{lead.budget?' · '+lead.budget:''}</p><p>{lead.details}</p>{lead.features&&<p><b>Funciones:</b> {lead.features}</p>}{lead.status==='rejected'&&<div className={'crm-rejection-summary '+(lead.rejection_email_sent_at&&! ['bounced','blocked','spam'].includes(lead.rejection_email_delivery_status||'')?'crm-rejection-confirmed':'')}><b>Motivo:</b><p>{(lead as any).rejection_reason||'No hay un motivo guardado.'}</p><small>{lead.rejection_email_delivery_status==='sent_to_recipient_server'?'Servidor del destinatario aceptó el correo'+(lead.rejection_email_event_at?' el '+dateText(lead.rejection_email_event_at):'')+'.':lead.rejection_email_delivery_status==='accepted_by_mailjet'?'Correo enviado mediante Mailjet el '+dateText(lead.rejection_email_sent_at)+'.':lead.rejection_email_delivery_status==='deferred'?'Mailjet aplazó temporalmente la entrega.':lead.rejection_email_delivery_status==='bounced'?'Correo rebotado: '+(lead.rejection_email_delivery_detail||'revisa la actividad de Mailjet')+'.':lead.rejection_email_delivery_status==='blocked'?'Mailjet bloqueó la entrega: '+(lead.rejection_email_delivery_detail||'revisa la actividad de Mailjet')+'.':lead.rejection_email_delivery_status==='spam'?'El destinatario o su proveedor reportó el correo como spam.':lead.rejection_email_sent_at?'Correo enviado mediante Mailjet el '+dateText(lead.rejection_email_sent_at)+'.':'No consta aceptación de Mailjet para el correo.'}</small></div>}</div><div className="crm-record-controls">
+        {lead.contact_id&&<span className="crm-stage won">Contacto: {contactName(lead.contact_id)}</span>}
+        {lead.status==='rejected'&&admin&&(!lead.rejection_email_sent_at||['bounced','blocked','spam','deferred'].includes(lead.rejection_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'notify')}><Mail size={14}/> Reintentar correo</button>}
+        {['new','reviewing','proposal'].includes(lead.status)&&admin&&<>
+          <button type="button" className="crm-button primary small" disabled={busy} onClick={()=>void decideLead(lead,'approve')}><Check size={14}/> Aceptar solicitud</button>
+          <button type="button" className="crm-button danger small" disabled={busy} onClick={()=>{setLeadDecisionAction('reject');setRejectingLeadId(rejectingLeadId===lead.id?null:lead.id);setLeadRejectReason('')}}>Rechazar</button>
+        </>}
+        {lead.status==='accepted'&&admin&&<>
+          {(!lead.acceptance_email_sent_at||['bounced','blocked','spam','deferred'].includes(lead.acceptance_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'resend_acceptance')}><Mail size={14}/> Reintentar aceptación</button>}
+          <button type="button" className="crm-button danger small" disabled={busy} onClick={()=>{setLeadDecisionAction('revoke_acceptance');setRejectingLeadId(rejectingLeadId===lead.id?null:lead.id);setLeadRejectReason('')}}>Anular aceptación</button>
+          <button type="button" className="crm-button secondary small" disabled={busy} onClick={()=>{setLeadDecisionAction('cancel');setRejectingLeadId(rejectingLeadId===lead.id?null:lead.id);setLeadRejectReason('')}}>Cancelar proyecto</button>
+        </>}
+        {['acceptance_revoked','cancelled'].includes(lead.status)&&admin&&(!lead.reversal_email_sent_at||['bounced','blocked','spam','deferred'].includes(lead.reversal_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'resend_reversal')}><Mail size={14}/> Reintentar aviso</button>}
+      </div>
+      {rejectingLeadId===lead.id&&<form className="crm-rejection-form" onSubmit={e=>{e.preventDefault();void decideLead(lead,leadDecisionAction)}}>
+        <label>{leadDecisionAction==='reject'?'Motivo que recibirá el cliente':leadDecisionAction==='revoke_acceptance'?'Motivo por el que se anula la aceptación':'Motivo de la cancelación'}<textarea required minLength={8} maxLength={1200} rows={3} value={leadRejectReason} onChange={e=>setLeadRejectReason(e.target.value)} placeholder="Explica de forma clara y respetuosa el motivo…"/></label>
+        <div className="crm-form-actions"><button className={leadDecisionAction==='reject'?'crm-button danger':'crm-button warning'} disabled={busy||leadRejectReason.trim().length<8}><Mail size={15}/>{busy?'Procesando…':leadDecisionAction==='reject'?'Rechazar y enviar correo':leadDecisionAction==='revoke_acceptance'?'Anular y notificar':'Cancelar y notificar'}</button><button type="button" className="crm-button secondary" onClick={()=>{setRejectingLeadId(null);setLeadRejectReason('')}}>Volver</button></div>
+      </form>}
+      {lead.status==='accepted'&&<div className="crm-rejection-summary crm-rejection-confirmed"><b>Solicitud aceptada</b><p>El contacto está registrado en el CRM. La confirmación al cliente {lead.acceptance_email_sent_at?'fue aceptada por Mailjet el '+dateText(lead.acceptance_email_sent_at):'está pendiente de envío'}.</p></div>}
+      {leadHistory.filter(item=>item.lead_id===lead.id).length>0&&<div className="crm-lead-history"><b>Historial de decisiones</b>{leadHistory.filter(item=>item.lead_id===lead.id).slice(0,5).map(item=><div className="crm-lead-history-item" key={item.id}><span>{leadHistoryLabel(item.action)}</span><small>{dateText(item.created_at)}{item.email_status==='accepted_by_mailjet'?' · Correo aceptado por Mailjet':item.email_status==='failed'?' · Falló el correo':''}</small>{item.reason&&<p>{item.reason}</p>}</div>)}</div>}</article>)}{!visibleLeads.length&&<p className="crm-empty">{leadView==='active'?'No hay consultas activas.':'Todavía no hay consultas rechazadas.'}</p>}</div></section>}
       {tab==='contacts'&&<section className="crm-content"><div className="crm-section-head"><div><h2>Contactos</h2><p>Empresas, pequeños negocios y personas individuales tienen el mismo acceso al proceso comercial.</p></div><div className="crm-head-actions"><label className="crm-search"><Search size={16}/><input value={search} onChange={e=>setSearch(e.target.value)} placeholder="Buscar contacto…"/></label>{admin&&<button className="crm-button primary" onClick={()=>setShowForm(v=>!v)}><Plus size={16}/> Nuevo contacto</button>}</div></div>
       {showForm&&admin&&<form className="crm-form" onSubmit={createContact}><h3>{editingContactId?'Editar contacto':'Registrar contacto'}</h3><div className="crm-form-grid"><label>Tipo de contacto<select value={contactForm.contact_type} onChange={e=>setContactForm(v=>({...v,contact_type:e.target.value as Contact['contact_type']}))}><option value="individual">Persona individual</option><option value="small_business">Pequeño negocio / emprendimiento</option><option value="company">Empresa</option></select></label><label>Nombre o razón social *<input required minLength={2} maxLength={160} value={contactForm.display_name} onChange={e=>setContactForm(v=>({...v,display_name:e.target.value}))}/></label><label>Nombre del negocio (opcional)<input value={contactForm.organization_name} onChange={e=>setContactForm(v=>({...v,organization_name:e.target.value}))}/></label><label>Correo<input type="email" value={contactForm.email} onChange={e=>setContactForm(v=>({...v,email:e.target.value}))}/></label><label>Teléfono<input value={contactForm.phone} onChange={e=>setContactForm(v=>({...v,phone:e.target.value}))}/></label><label>Identificador fiscal (opcional)<input value={contactForm.tax_id} onChange={e=>setContactForm(v=>({...v,tax_id:e.target.value}))}/></label><label>Dirección (opcional)<input value={contactForm.address} onChange={e=>setContactForm(v=>({...v,address:e.target.value}))}/></label><label>Ciudad<input value={contactForm.city} onChange={e=>setContactForm(v=>({...v,city:e.target.value}))}/></label><label>País<input value={contactForm.country} onChange={e=>setContactForm(v=>({...v,country:e.target.value}))}/></label><label className="wide">Notas<textarea rows={2} value={contactForm.notes} onChange={e=>setContactForm(v=>({...v,notes:e.target.value}))}/></label></div><div className="crm-form-actions"><button className="crm-button primary" disabled={busy}>{editingContactId?"Guardar cambios":"Guardar contacto"}</button><button type="button" className="crm-button secondary" onClick={()=>{setShowForm(false);setEditingContactId(null);setContactForm({contact_type:"individual",display_name:"",organization_name:"",email:"",phone:"",address:"",tax_id:"",city:"",country:"",notes:""})}}>Cancelar</button></div></form>}
       <div className="crm-table-wrap"><table className="crm-table"><thead><tr><th>Contacto</th><th>Tipo</th><th>Correo / teléfono</th><th>Ubicación</th><th>Registro</th>{admin&&<th>Acciones</th>}</tr></thead><tbody>{filteredContacts.map(c=><tr key={c.id}><td><strong>{c.display_name}</strong>{c.organization_name&&<small>{c.organization_name}</small>}</td><td>{c.contact_type==='individual'?'Persona':c.contact_type==='small_business'?'Pequeño negocio':'Empresa'}</td><td>{c.email||'Sin correo'}<small>{c.phone||'Sin teléfono'}</small></td><td>{[c.city,c.country].filter(Boolean).join(', ')||'No indicada'}</td><td>{dateText(c.created_at)}</td>{admin&&<td><button className="crm-button secondary small" onClick={()=>{setEditingContactId(c.id);setContactForm({contact_type:c.contact_type,display_name:c.display_name,organization_name:c.organization_name||"",email:c.email||"",phone:c.phone||"",address:c.address||"",tax_id:c.tax_id||"",city:c.city||"",country:c.country||"",notes:c.notes||""});setShowForm(true)}}>Editar</button></td>}</tr>)}</tbody></table>{!filteredContacts.length&&<p className="crm-empty">No hay contactos que coincidan con la búsqueda.</p>}</div>
