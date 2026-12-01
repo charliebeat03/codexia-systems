@@ -33,6 +33,7 @@
 - [ ] CRM: aceptar una solicitud con teléfono, otra sin teléfono y editar el teléfono posteriormente.
 - [ ] CRM: probar rechazo, anulación, cancelación y reintentos con solicitudes de prueba.
 - [ ] CRM: probar respuestas, propuestas, partidas, impresión y rechazo de propuestas.
+- [ ] Confirmar el registro manual del estado de aceptación de presupuestos después de la respuesta externa del cliente; no existe aún aceptación dentro del portal.
 - [ ] CRM: probar oportunidad ganada y creación del proyecto.
 - [ ] Portal: probar actualizaciones internas y visibles al cliente, carga/descarga de documentos.
 - [ ] Crear dos clientes de prueba y comprobar aislamiento de proyectos, actualizaciones y Storage mediante RLS.
