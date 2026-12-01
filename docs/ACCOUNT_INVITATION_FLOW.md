@@ -34,7 +34,7 @@ El identificador de acceso es el correo electrónico. El usuario crea su propia 
 - `SUPABASE_URL` y `SUPABASE_SECRET_KEY` (o la variable heredada `SUPABASE_SERVICE_ROLE_KEY`) solo en backend.
 - `PUBLIC_SITE_URL` con el dominio HTTPS público.
 - `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` y `CONTACT_FROM_EMAIL`.
-- Aplicar la migración `20261202090000_secure_account_invitations.sql`.
+- Aplicar la migración `20261201203247_secure_account_invitations.sql`.
 
 ## Pruebas manuales pendientes
 - Invitar un cliente, un miembro de equipo y un administrador (este último solo desde owner).
