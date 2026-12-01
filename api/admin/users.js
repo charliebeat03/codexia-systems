@@ -65,42 +65,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
-    const email = clean(body.email, 160).toLowerCase()
-    const displayName = clean(body.displayName, 100)
-    const role = clean(body.role, 20)
-    if (!emailPattern.test(email) || displayName.length < 2 || !allowedRoles.has(role)) {
-      return response(res, 400, { error: 'Indica un correo válido, nombre y rol permitido.' })
-    }
-    if (role === 'admin' && !isOwner) return response(res, 403, { error: 'Solo el propietario puede invitar administradores.' })
-
-    const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\/$/, '')
-    if (!/^https:\/\//i.test(origin)) return response(res, 503, { error: 'Falta configurar PUBLIC_SITE_URL en el servidor.' })
-
-    const { data, error } = await admin.auth.admin.inviteUserByEmail(email, {
-      data: { full_name: displayName },
-      redirectTo: `${origin.replace(/\/$/, '')}/acceso?set-password=1`,
-    })
-    if (error || !data.user) {
-      const duplicate = /already|registered|exists/i.test(error?.message || '')
-      return response(res, duplicate ? 409 : 502, { error: duplicate ? 'Ya existe una cuenta con ese correo.' : 'No se pudo enviar la invitación.' })
-    }
-
-    const { error: roleError } = await admin.auth.admin.updateUserById(data.user.id, {
-      app_metadata: { ...(data.user.app_metadata || {}), role },
-    })
-    if (roleError) {
-      // Do not leave a partially configured account active if its role could not be assigned.
-      await admin.auth.admin.deleteUser(data.user.id)
-      return response(res, 502, { error: 'No se pudo configurar el rol. La invitación fue revertida.' })
-    }
-
-    const { error: profileError } = await admin.from('profiles').upsert({ id: data.user.id, email, display_name: displayName, role }, { onConflict: 'id' })
-    if (profileError) {
-      await admin.auth.admin.deleteUser(data.user.id)
-      return response(res, 502, { error: 'No se pudo sincronizar el perfil. La invitación fue revertida.' })
-    }
-    await admin.from('activity_log').insert({ actor_id: actor.id, entity_type: 'profile', entity_id: data.user.id, action: 'invited', summary: `Invitación creada para ${email} con rol ${role}` })
-    return response(res, 201, { ok: true, message: 'Invitación enviada correctamente.' })
+    return response(res, 410, { error: 'El sistema de invitaciones anterior fue desactivado. Usa el flujo de invitación segura.' })
   }
 
   if (req.method === 'DELETE') {
