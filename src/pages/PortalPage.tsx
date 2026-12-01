@@ -9,7 +9,7 @@ import type { TableRow } from '../lib/database.types'
 type Lead = Omit<TableRow<'leads'>, 'status'> & { status: 'new'|'reviewing'|'proposal'|'won'|'closed'|'rejected' }
 type Project = Omit<TableRow<'projects'>, 'status'> & { status: 'planning'|'active'|'paused'|'completed'|'archived' }
 type Profile = Pick<TableRow<'profiles'>, 'id'|'email'|'display_name'|'role'>
-type Invitation = { id:string; email:string; display_name:string; role:'client'|'team'|'admin'; status:'pending'|'accepted'|'rejected'|'expired'|'revoked'; created_at:string; expires_at:string; responded_at:string|null }
+type Invitation = { id:string; email:string; display_name:string; role:'client'|'team'|'admin'; status:'pending'|'accepted'|'rejected'|'expired'|'revoked'; created_at:string; expires_at:string; responded_at:string|null; email_status:string; email_attempted_at:string|null; email_event_at:string|null; email_detail:string|null }
 type Update = Omit<TableRow<'project_updates'>, 'visibility'> & { visibility: 'internal'|'client' }
 type DocumentRow = Omit<TableRow<'project_documents'>, 'visibility'> & { visibility: 'internal'|'client' }
 const leadStatuses = [{value:'new',label:'Nueva'},{value:'reviewing',label:'En revisión'},{value:'proposal',label:'Propuesta'},{value:'won',label:'Convertida'},{value:'closed',label:'Cerrada'},{value:'rejected',label:'Rechazada'}]
