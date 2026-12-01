@@ -100,9 +100,14 @@ export default async function handler(req, res) {
     return send(res, 410, { error: 'La invitación ha caducado. Solicita una nueva al equipo.' })
   }
 
+  const claimedTokenHash = invitation.token_hash
+  const { data: claimed, error: claimError } = await admin.from('account_invitations').update({ status: 'processing', token_hash: hash(randomBytes(32).toString('hex')) }).eq('id', invitation.id).eq('status', 'pending').select('id').maybeSingle()
+  if (claimError || !claimed) return send(res, 409, { error: 'Esta invitación ya está siendo procesada o fue respondida.' })
+  const restorePending = async () => { await admin.from('account_invitations').update({ status: 'pending', token_hash: claimedTokenHash }).eq('id', invitation.id).eq('status', 'processing') }
+
   if (action === 'reject') {
-    const { error } = await admin.from('account_invitations').update({ status: 'rejected', responded_at: new Date().toISOString(), token_hash: hash(randomBytes(32).toString('hex')) }).eq('id', invitation.id).eq('status','pending')
-    if (error) return send(res, 502, { error: 'No se pudo registrar el rechazo.' })
+    const { error } = await admin.from('account_invitations').update({ status: 'rejected', responded_at: new Date().toISOString() }).eq('id', invitation.id).eq('status','processing')
+    if (error) { await restorePending(); return send(res, 502, { error: 'No se pudo registrar el rechazo.' }) }
     await admin.from('activity_log').insert({ actor_id: invitation.created_by, entity_type: 'invitation', entity_id: invitation.id, action: 'rejected', summary: 'La invitación de ' + invitation.email + ' fue rechazada.' })
     return send(res, 200, { ok: true, message: 'Has rechazado la invitación. No se creó ninguna cuenta.' })
   }
@@ -113,13 +118,14 @@ export default async function handler(req, res) {
     user_metadata: { full_name: invitation.display_name },
     app_metadata: { role: invitation.role },
   })
-  if (createError || !created.user) return send(res, 502, { error: /already|registered|exists/i.test(createError?.message || '') ? 'Ya existe una cuenta con ese correo. Contacta con el equipo.' : 'No se pudo crear la cuenta.' })
+  if (createError || !created.user) { await restorePending(); return send(res, 502, { error: /already|registered|exists/i.test(createError?.message || '') ? 'Ya existe una cuenta con ese correo. Contacta con el equipo.' : 'No se pudo crear la cuenta.' }) }
 
   const { error: profileError } = await admin.from('profiles').upsert({
     id: created.user.id, email: invitation.email, display_name: invitation.display_name, role: invitation.role,
   }, { onConflict: 'id' })
   if (profileError) {
     await admin.auth.admin.deleteUser(created.user.id)
+    await restorePending()
     return send(res, 502, { error: 'No se pudo preparar el perfil. Inténtalo de nuevo.' })
   }
 
@@ -130,6 +136,7 @@ export default async function handler(req, res) {
   const setupLink = linkData?.properties?.action_link
   if (linkError || !setupLink) {
     await admin.auth.admin.deleteUser(created.user.id)
+    await restorePending()
     return send(res, 502, { error: 'La cuenta no pudo terminar de configurarse. Inténtalo de nuevo.' })
   }
   const setupHtml = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Tu cuenta está preparada</h2><p>Hola ' + escapeHtml(invitation.display_name) + '.</p><p>Tu invitación fue aceptada y tu cuenta ya está preparada. Tu usuario es tu correo electrónico:</p><p><b>' + escapeHtml(invitation.email) + '</b></p><p>Para crear tu contraseña personal, abre este enlace seguro de un solo uso:</p><p><a href="' + setupLink + '">Crear mi contraseña y activar el acceso</a></p><p>No compartas este enlace. Después podrás cambiar tu contraseña desde tu cuenta y recuperar el acceso mediante tu correo.</p><p>Codexia Systems</p></div>'
@@ -137,14 +144,16 @@ export default async function handler(req, res) {
   const sent = await mail({ to: invitation.email, subject: 'Tu acceso a Codexia Systems', html: setupHtml, text: setupText })
   if (!sent) {
     await admin.auth.admin.deleteUser(created.user.id)
+    await restorePending()
     return send(res, 502, { error: 'No se pudo enviar el correo de activación. La cuenta fue revertida; contacta con quien te invitó.' })
   }
 
   const { error: updateError } = await admin.from('account_invitations').update({
     status: 'accepted', accepted_user_id: created.user.id, responded_at: new Date().toISOString(), token_hash: hash(randomBytes(32).toString('hex')),
-  }).eq('id', invitation.id).eq('status','pending')
+  }).eq('id', invitation.id).eq('status','processing')
   if (updateError) {
     await admin.auth.admin.deleteUser(created.user.id)
+    await restorePending()
     return send(res, 502, { error: 'No se pudo cerrar el registro de invitación. La cuenta fue revertida.' })
   }
   await admin.from('activity_log').insert({ actor_id: invitation.created_by, entity_type: 'invitation', entity_id: invitation.id, action: 'accepted', summary: invitation.email + ' aceptó la invitación.' })
