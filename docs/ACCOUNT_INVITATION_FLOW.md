@@ -44,3 +44,12 @@ El identificador de acceso es el correo electrónico. El usuario crea su propia 
 - Confirmar que el enlace caduca, no se reutiliza y no permite aceptar y rechazar simultáneamente.
 - Cambiar contraseña desde el portal y recuperar acceso desde el formulario de acceso.
 - Verificar que los correos y sus enlaces funcionan en producción, no solo que Mailjet acepte el envío.
+
+
+# Seguimiento de correo de invitaciones
+
+Las invitaciones registran el estado del intento de correo y los eventos de Mailjet en `account_invitations`. Se distingue el envío aceptado por Mailjet de la entrega confirmada al servidor destinatario. Los eventos webhook se asocian mediante `CustomID=account-invitation:<UUID>`, nunca con el token secreto del enlace.
+
+Estados de correo: `not_attempted`, `sent`, `sent_to_recipient_server`, `delivered`, `failed`, `bounced`, `blocked`, `spam`, `deferred`. `delivered` significa que Mailjet registró la entrega al servidor destinatario, no garantiza la bandeja de entrada.
+
+Un fallo de envío conserva el registro de invitación para que no se pierda el diagnóstico. El panel muestra el estado y detalle.
