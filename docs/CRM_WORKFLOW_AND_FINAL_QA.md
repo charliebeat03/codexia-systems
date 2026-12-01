@@ -64,11 +64,12 @@ Todas las decisiones y reenvíos quedan registrados en `crm_lead_status_history`
 4. Se registran tareas y actividades para documentar llamadas, notas y seguimientos.
 5. Se configura el catálogo de servicios y sus rangos o notas de precio.
 6. Se prepara una propuesta/presupuesto seleccionando contacto, oportunidad, partidas, cantidades, precios, descuento, vigencia y notas.
-7. La propuesta se puede revisar, imprimir y enviar al cliente.
-8. El cliente puede aceptar o rechazar la propuesta según el flujo disponible; el rechazo requiere motivo y queda registrado.
-9. Cuando la oportunidad se marca ganada, el equipo puede crear el proyecto correspondiente.
-10. El proyecto se gestiona desde el panel: asignación, estado/progreso, actualizaciones y documentos.
-11. El cliente inicia sesión en `/acceso` y entra en `/panel`; solo debe ver sus proyectos, las actualizaciones con visibilidad de cliente y los documentos que se le compartieron.
+7. La propuesta se guarda como borrador y puede imprimirse. El envío al cliente se realiza fuera de la aplicación; actualmente no hay un botón de envío de presupuestos ni un portal para que el cliente acepte/rechace la propuesta directamente.
+8. Cuando el cliente responde por el canal acordado, el administrador actualiza manualmente el estado del presupuesto. Puede marcarlo como enviado, aceptado, vencido o cancelado. El rechazo utiliza una acción separada que exige motivo y envía un correo al cliente.
+9. Si el presupuesto está vinculado a una oportunidad, al marcarlo aceptado el administrador puede confirmar que también desea marcar la oportunidad como ganada. Si no está vinculado o no se promovió, la oportunidad se actualiza manualmente.
+10. Cuando la oportunidad está ganada, el equipo puede crear el proyecto correspondiente y asociarlo a una cuenta cliente existente cuyo correo coincida con el contacto.
+11. El proyecto se gestiona desde el panel: asignación, estado/progreso, actualizaciones y documentos.
+12. El cliente inicia sesión en /acceso y entra en /panel; solo debe ver sus proyectos, las actualizaciones con visibilidad de cliente y los documentos que se le compartieron.
 
 ## 5. Usuarios y permisos
 
@@ -134,7 +135,12 @@ Usar cuentas y solicitudes de prueba controladas. No hacer pruebas destructivas 
 - [ ] Ejecutar Lighthouse móvil y revisar rendimiento, accesibilidad y SEO.
 - [ ] Revisar la política de privacidad con los datos legales reales del responsable, canal de privacidad y plazos de conservación.
 
-## 7. Criterio de cierre
+## 7. Funciones comerciales aún manuales
+
+- El envío de presupuestos y su aceptación por parte del cliente no están automatizados dentro del portal. Hoy el equipo entrega la propuesta externamente y actualiza su estado en el CRM cuando recibe la respuesta.
+- Si se desea un ciclo completamente digital, faltaría un enlace seguro de propuesta para el cliente, con vista de partidas, aceptación/rechazo explícito, identidad del aprobador, fecha/hora y registro auditable. No es necesario para operar con el flujo manual actual, pero sí para afirmar que la aceptación comercial es de extremo a extremo dentro de la app.
+
+## 8. Criterio de cierre
 
 La aplicación puede considerarse **implementada y desplegada**, pero no debe declararse **100 % validada** hasta completar las pruebas manuales anteriores, especialmente aislamiento RLS entre dos clientes, Auth/SMTP, entrega de correos, Storage y revisión visual/accesible en dispositivos reales.
 
