@@ -5,7 +5,7 @@ create table if not exists public.account_invitations (
   display_name text not null,
   role text not null check (role in ('client','team','admin')),
   token_hash text not null unique check (token_hash ~ '^[0-9a-f]{64}$'),
-  status text not null default 'pending' check (status in ('pending','accepted','rejected','expired','revoked')),
+  status text not null default 'pending' check (status in ('pending','processing','accepted','rejected','expired','revoked')),
   created_by uuid not null references auth.users(id) on delete cascade,
   accepted_user_id uuid references auth.users(id) on delete set null,
   created_at timestamptz not null default now(),
