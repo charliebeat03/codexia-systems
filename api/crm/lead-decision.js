@@ -167,6 +167,8 @@ export default async function handler(req, res) {
   let historyAction = action
   let nextStatus = lead.status
   let decisionReason = reason
+  let decisionHistoryId = null
+  let resultingContactId = lead.contact_id
 
   if (resendMap[action]) {
     const retry = resendMap[action]
@@ -177,6 +179,10 @@ export default async function handler(req, res) {
     emailType = retry.type
     historyAction = retry.action
     decisionReason = action === 'notify' ? clean(lead.rejection_reason,1200) : action === 'resend_reversal' ? 'Reenvío de notificación de anulación o cancelación.' : ''
+    if (action === 'resend_reversal') {
+      const { data: priorDecision } = await admin.from('crm_lead_status_history').select('reason,action').eq('lead_id', lead.id).in('action', ['revoke_acceptance','cancel']).order('created_at',{ascending:false}).limit(1).maybeSingle()
+      if (priorDecision?.reason) decisionReason = priorDecision.reason
+    }
   } else {
     const { data: applied, error: applyError } = await admin.rpc('crm_apply_lead_decision', {
       p_lead_id: lead.id,
@@ -193,6 +199,8 @@ export default async function handler(req, res) {
       return res.status(500).json({ error: 'No se pudo guardar la decisión. ' + clean(applyError.message,240) })
     }
     nextStatus = applied?.status || lead.status
+    decisionHistoryId = applied?.history_id || null
+    resultingContactId = applied?.contact_id || null
     emailType = action === 'approve' ? 'accept' : action === 'reject' ? 'reject' : action === 'revoke_acceptance' ? 'revoke' : 'cancel'
   }
 
@@ -212,17 +220,13 @@ export default async function handler(req, res) {
       email_message_uuid: email.messageUuid || null, email_message_id: email.messageId || null,
     })
     if (historyError) console.error('[crm-lead-decision] Could not log resend:', historyError.code || 'unknown')
-  } else {
-    const { data: history } = await admin.from('crm_lead_status_history')
-      .select('id').eq('lead_id', lead.id).order('created_at',{ascending:false}).limit(1).maybeSingle()
-    if (history?.id) {
-      const { error: historyError } = await admin.from('crm_lead_status_history').update({
-        email_status: email.sent ? 'accepted_by_mailjet' : 'failed',
-        email_message_uuid: email.messageUuid || null,
-        email_message_id: email.messageId || null,
-      }).eq('id', history.id)
-      if (historyError) console.error('[crm-lead-decision] Could not update decision history:', historyError.code || 'unknown')
-    }
+  } else if (decisionHistoryId) {
+    const { error: historyError } = await admin.from('crm_lead_status_history').update({
+      email_status: email.sent ? 'accepted_by_mailjet' : 'failed',
+      email_message_uuid: email.messageUuid || null,
+      email_message_id: email.messageId || null,
+    }).eq('id', decisionHistoryId)
+    if (historyError) console.error('[crm-lead-decision] Could not update decision history:', historyError.code || 'unknown')
   }
 
   const summary = {
@@ -237,7 +241,7 @@ export default async function handler(req, res) {
   return res.status(200).json({
     ok: true,
     status: nextStatus,
-    contactId: action === 'approve' ? (lead.contact_id || null) : undefined,
+    contactId: action === 'approve' ? resultingContactId : undefined,
     emailSent: email.sent,
     deliveryStatus: email.sent ? 'accepted_by_provider' : 'failed',
     message: email.sent ? summary + ' Mailjet aceptó el correo para su envío.' : summary + ' No se pudo enviar el correo: ' + (email.error || 'error desconocido'),
