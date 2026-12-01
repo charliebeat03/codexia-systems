@@ -79,8 +79,13 @@ export default async function handler(req, res) {
     const rejectUrl = origin + '/invitacion?token=' + token + '&action=reject'
     const name = escapeHtml(displayName)
     const roleLabel = role === 'admin' ? 'administrador' : role === 'team' ? 'miembro del equipo' : 'cliente'
-    const html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Invitación a Codexia Systems</h2><p>Hola ' + name + '.</p><p>Has recibido una invitación para incorporarte a Codexia Systems como <b>' + roleLabel + '</b>.</p><p>La cuenta no se creará ni tendrá acceso hasta que aceptes.</p><p><a href="' + acceptUrl + '" style="display:inline-block;background:#087b68;color:white;padding:12px 20px;border-radius:8px;text-decoration:none">Aceptar invitación</a></p><p>Si no deseas incorporarte, puedes <a href="' + rejectUrl + '">rechazar la invitación</a>.</p><p>Este enlace caduca en 7 días. Si no solicitaste esta invitación, ignora este correo.</p><p>Codexia Systems</p></div>'
-    const text = 'Hola ' + displayName + '. Te invitaron a Codexia Systems como ' + roleLabel + '. La cuenta solo se crea si aceptas. Aceptar: ' + acceptUrl + '\\nRechazar: ' + rejectUrl + '\\nEl enlace caduca en 7 días.'
+    const purpose = role === 'client'
+      ? 'Con tu cuenta podrás consultar tus proyectos, avances y documentos compartidos desde tu espacio privado.'
+      : role === 'team'
+        ? 'Con tu cuenta podrás colaborar en los proyectos y utilizar las herramientas internas que correspondan a tu función.'
+        : 'Con este acceso podrás administrar usuarios, equipo y operaciones internas. Es un rol con permisos elevados.'
+    const html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Invitación a Codexia Systems</h2><p>Hola ' + name + '.</p><p>Has recibido una invitación para incorporarte a Codexia Systems como <b>' + roleLabel + '</b>.</p><p>' + purpose + '</p><p><b>La cuenta no se creará ni tendrá acceso hasta que aceptes.</b></p><p><a href="' + acceptUrl + '" style="display:inline-block;background:#087b68;color:white;padding:12px 20px;border-radius:8px;text-decoration:none">Aceptar invitación</a></p><p>Si no deseas incorporarte, puedes <a href="' + rejectUrl + '">rechazar la invitación</a>.</p><p>Este enlace caduca en 7 días. Si no solicitaste esta invitación, ignora este correo.</p><p>Codexia Systems</p></div>'
+    const text = 'Hola ' + displayName + '. Te invitaron a Codexia Systems como ' + roleLabel + '. ' + purpose + ' La cuenta solo se crea si aceptas. Aceptar: ' + acceptUrl + '\\nRechazar: ' + rejectUrl + '\\nEl enlace caduca en 7 días.'
     const sent = await mail({ to: email, subject: 'Invitación a Codexia Systems', html, text })
     if (!sent) {
       await admin.from('account_invitations').delete().eq('id', invitation.id)
