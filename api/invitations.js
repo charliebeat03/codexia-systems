@@ -1,12 +1,12 @@
 import { createClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
 
-const clean = (value, max = 160) => String(value ?? '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').trim().slice(0, max)
-const emailPattern = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/
+const clean = (value, max = 160) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
+const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const hash = value => createHash('sha256').update(value).digest('hex')
 
 function adminClient() {
-  const url = clean(process.env.SUPABASE_URL, 300).replace(/\\/$/, '')
+  const url = clean(process.env.SUPABASE_URL, 300).replace(/\/$/, '')
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return null
   return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } })
@@ -16,7 +16,7 @@ function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&'
 
 async function mail({to, subject, html, text}) {
   if (!process.env.MAILJET_API_KEY || !process.env.MAILJET_SECRET_KEY || !process.env.CONTACT_FROM_EMAIL) return false
-  const match = String(process.env.CONTACT_FROM_EMAIL).match(/^\\s*(.*?)\\s*<([^<>]+)>\\s*$/)
+  const match = String(process.env.CONTACT_FROM_EMAIL).match(/^\s*(.*?)\s*<([^<>]+)>\s*$/)
   const from = { Email: match ? match[2].trim() : String(process.env.CONTACT_FROM_EMAIL).trim(), Name: match ? match[1].replace(/^["']|["']$/g, '').trim() : 'Codexia Systems' }
   const credentials = Buffer.from(process.env.MAILJET_API_KEY + ':' + process.env.MAILJET_SECRET_KEY).toString('base64')
   try {
@@ -43,7 +43,7 @@ export default async function handler(req, res) {
   if (!admin) return send(res, 503, { error: 'El servicio de invitaciones no está configurado.' })
 
   if (action === 'invite' || action === 'list') {
-    const bearer = String(req.headers?.authorization || '').match(/^Bearer\\s+(.+)$/i)?.[1]
+    const bearer = String(req.headers?.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1]
     if (!bearer) return send(res, 401, { error: 'Inicia sesión para administrar invitaciones.' })
     const { data: auth, error: authError } = await admin.auth.getUser(bearer)
     if (authError || !auth.user) return send(res, 401, { error: 'La sesión no es válida.' })
@@ -67,8 +67,8 @@ export default async function handler(req, res) {
     const { data: existing } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
     if (existing?.users?.some(user => user.email?.toLowerCase() === email)) return send(res, 409, { error: 'Ya existe una cuenta con ese correo.' })
     const token = randomBytes(32).toString('hex')
-    const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\\/$/, '')
-    if (!/^https:\\/\\//i.test(origin)) return send(res, 503, { error: 'Falta configurar PUBLIC_SITE_URL.' })
+    const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\/$/, '')
+    if (!/^https:\/\//i.test(origin)) return send(res, 503, { error: 'Falta configurar PUBLIC_SITE_URL.' })
     const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
     const { data: invitation, error: insertError } = await admin.from('account_invitations').insert({
       email, display_name: displayName, role, token_hash: hash(token), status: 'pending', created_by: actor.id, expires_at: expiresAt,
@@ -85,7 +85,7 @@ export default async function handler(req, res) {
         ? 'Con tu cuenta podrás colaborar en los proyectos y utilizar las herramientas internas que correspondan a tu función.'
         : 'Con este acceso podrás administrar usuarios, equipo y operaciones internas. Es un rol con permisos elevados.'
     const html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Invitación a Codexia Systems</h2><p>Hola ' + name + '.</p><p>Has recibido una invitación para incorporarte a Codexia Systems como <b>' + roleLabel + '</b>.</p><p>' + purpose + '</p><p><b>La cuenta no se creará ni tendrá acceso hasta que aceptes.</b></p><p><a href="' + acceptUrl + '" style="display:inline-block;background:#087b68;color:white;padding:12px 20px;border-radius:8px;text-decoration:none">Aceptar invitación</a></p><p>Si no deseas incorporarte, puedes <a href="' + rejectUrl + '">rechazar la invitación</a>.</p><p>Este enlace caduca en 7 días. Si no solicitaste esta invitación, ignora este correo.</p><p>Codexia Systems</p></div>'
-    const text = 'Hola ' + displayName + '. Te invitaron a Codexia Systems como ' + roleLabel + '. ' + purpose + ' La cuenta solo se crea si aceptas. Aceptar: ' + acceptUrl + '\\nRechazar: ' + rejectUrl + '\\nEl enlace caduca en 7 días.'
+    const text = 'Hola ' + displayName + '. Te invitaron a Codexia Systems como ' + roleLabel + '. ' + purpose + ' La cuenta solo se crea si aceptas. Aceptar: ' + acceptUrl + '\nRechazar: ' + rejectUrl + '\nEl enlace caduca en 7 días.'
     const sent = await mail({ to: email, subject: 'Invitación a Codexia Systems', html, text })
     if (!sent) {
       await admin.from('account_invitations').delete().eq('id', invitation.id)
@@ -134,7 +134,7 @@ export default async function handler(req, res) {
     return send(res, 502, { error: 'No se pudo preparar el perfil. Inténtalo de nuevo.' })
   }
 
-  const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\\/$/, '')
+  const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\/$/, '')
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
     type: 'recovery', email: invitation.email, options: { redirectTo: origin + '/acceso?recuperar=1' },
   })
