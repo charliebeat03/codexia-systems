@@ -67,7 +67,7 @@ export default async function handler(req, res) {
       if (result.error) { console.error('[mailjet-events] Invitation event persistence failed:', result.error.code || 'unknown'); return res.status(500).json({ error: 'Could not persist event' }) }
       processed += 1; continue
     }
-    if (acceptance) = admin.from('leads').update(updateFor('acceptance')).eq('id', acceptance[1])
+    if (acceptance) query = admin.from('leads').update(updateFor('acceptance')).eq('id', acceptance[1])
     else if (reversal) query = admin.from('leads').update(updateFor('reversal')).eq('id', reversal[1])
     else if (legacyLeadId) query = admin.from('leads').update(updateFor('rejection')).eq('id', legacyLeadId[0])
     else if (messageGuid || messageId) {
