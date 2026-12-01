@@ -371,7 +371,7 @@ export default function CRMPage() {
         {lead.status==='rejected'&&admin&&(!lead.rejection_email_sent_at||['bounced','blocked','spam','deferred'].includes(lead.rejection_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'notify')}><Mail size={14}/> Reintentar correo</button>}
         {['new','reviewing','proposal'].includes(lead.status)&&admin&&<>
           <button type="button" className="crm-button primary small" disabled={busy} onClick={()=>{setAcceptingLeadId(acceptingLeadId===lead.id?null:lead.id);setLeadAcceptancePhone('');setRejectingLeadId(null)}}><Check size={14}/> Aceptar solicitud</button>
-          <button type="button" className="crm-button danger small" disabled={busy} onClick={()=>{setLeadDecisionAction('reject');setRejectingLeadId(rejectingLeadId===lead.id?null:lead.id);setLeadRejectReason('')}}>Rechazar</button>
+          <button type="button" className="crm-button danger small" disabled={busy} onClick={()=>{setAcceptingLeadId(null);setLeadDecisionAction('reject');setRejectingLeadId(rejectingLeadId===lead.id?null:lead.id);setLeadRejectReason('')}}>Rechazar</button>
         </>}
         {lead.status==='accepted'&&admin&&<>
           {(!lead.acceptance_email_sent_at||['bounced','blocked','spam','deferred'].includes(lead.acceptance_email_delivery_status||''))&&<button type="button" className="crm-button warning small" disabled={busy} onClick={()=>void decideLead(lead,'resend_acceptance')}><Mail size={14}/> Reintentar aceptación</button>}
