@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Activity, ArrowDownToLine, BriefcaseBusiness, CheckCircle2, CircleAlert, FileText, FolderKanban, LogOut, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users } from 'lucide-react'
+import { Activity, ArrowDownToLine, BriefcaseBusiness, CheckCircle2, CircleAlert, FileText, FolderKanban, KeyRound, LogOut, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { SiteFooter, SiteHeader } from '../components/SiteShell'
 import { useAuth } from '../auth/AuthProvider'
@@ -38,6 +38,7 @@ export default function PortalPage() {
   const [fileVisibility,setFileVisibility] = useState<'client'|'internal'>('client')
   const [inviteForm,setInviteForm] = useState({displayName:'',email:'',role:'client' as 'client'|'team'|'admin'})
   const [inviteBusy,setInviteBusy] = useState(false)
+  const [passwordForm,setPasswordForm] = useState({password:'',confirmation:''})
 
   const load = useCallback(async () => {
     if (!supabase || !user) return
@@ -157,6 +158,19 @@ export default function PortalPage() {
     window.open(data.signedUrl,'_blank','noopener,noreferrer')
   }
 
+  async function changeOwnPassword(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !user) return
+    if (passwordForm.password.length < 10) { setError('La contraseña debe tener al menos 10 caracteres.'); return }
+    if (passwordForm.password !== passwordForm.confirmation) { setError('Las contraseñas no coinciden.'); return }
+    setInviteBusy(true); setError(''); setFeedback('')
+    const { error:passwordError } = await supabase.auth.updateUser({ password: passwordForm.password })
+    setInviteBusy(false)
+    if (passwordError) { setError(passwordError.message); return }
+    setPasswordForm({password:'',confirmation:''})
+    setFeedback('Tu contraseña se actualizó correctamente.')
+  }
+
   async function inviteUser(event:FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!session || !admin) return
     setInviteBusy(true);setError('');setFeedback('')
@@ -218,6 +232,7 @@ export default function PortalPage() {
   return <><SiteHeader/><main id="contenido" className="section-wrap portal-page">
     <div className="portal-top"><div><div className="section-kicker">CODEXIA SYSTEMS / ÁREA PRIVADA</div><h1 className="internal-title">Hola, <em>{String(profileName).split(' ')[0]}.</em></h1><p className="internal-intro">{staff?'Gestiona consultas, proyectos y comunicación con clientes.':'Aquí puedes seguir el estado de tus proyectos y consultar sus documentos.'}</p></div><div className="portal-top-actions"><span className="role-pill"><ShieldCheck size={14}/>{role==='owner'?'Propietario':role==='admin'?'Administrador':role==='team'?'Equipo':'Cliente'}</span>{staff&&<Link className="copy-button" to="/panel/crm"><BriefcaseBusiness size={15}/> Abrir CRM</Link>}<button className="copy-button" onClick={()=>void signOut()}><LogOut size={15}/> Cerrar sesión</button></div></div>
     {error&&<div className="portal-alert error" role="alert"><CircleAlert size={17}/>{error}</div>}{feedback&&<div className="portal-alert success" role="status"><CheckCircle2 size={17}/>{feedback}</div>}
+    <details className="portal-section"><summary style={{cursor:'pointer',fontWeight:700}}><KeyRound size={16} style={{display:'inline',verticalAlign:'middle',marginRight:8}}/>Seguridad de mi cuenta</summary><form className="portal-editor" onSubmit={changeOwnPassword}><p className="portal-muted">Cambia tu contraseña cuando lo necesites. Usa una contraseña única de al menos 10 caracteres.</p><div className="form-row"><label>Nueva contraseña<input type="password" required minLength={10} autoComplete="new-password" value={passwordForm.password} onChange={e=>setPasswordForm(old=>({...old,password:e.target.value}))}/></label><label>Confirmar contraseña<input type="password" required minLength={10} autoComplete="new-password" value={passwordForm.confirmation} onChange={e=>setPasswordForm(old=>({...old,confirmation:e.target.value}))}/></label></div><button className="button button-primary" disabled={inviteBusy}><KeyRound size={15}/>Actualizar contraseña</button></form></details>
     {staff&&<div className="portal-stats"><article><span><Users size={16}/> Consultas</span><strong>{leads.length}</strong><small>{leads.filter(lead=>lead.status==='new').length} nuevas</small></article><article><span><FolderKanban size={16}/> Proyectos</span><strong>{projects.length}</strong><small>{projects.filter(project=>project.status==='active').length} activos</small></article><article><span><Activity size={16}/> Actualizaciones</span><strong>{updates.length}</strong><small>En todos los proyectos</small></article></div>}
     {staff&&<nav className="portal-tabs" aria-label="Secciones del panel">{([{id:'overview',label:'Resumen'},{id:'leads',label:'Consultas'},{id:'projects',label:'Proyectos'},{id:'updates',label:'Actualizaciones'},...(admin?[{id:'users',label:'Usuarios'} as const]:[])] as const).map(item=><button type="button" key={item.id} aria-pressed={tab===item.id} className={tab===item.id?'active':''} onClick={()=>setTab(item.id)}>{item.label}</button>)}</nav>}
     {(!staff||tab==='overview'||tab==='projects'||tab==='updates')&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">{staff?'SEGUIMIENTO':'TU ESPACIO'}</div><h2>{staff&&tab==='overview'?'Proyectos recientes':staff&&tab==='updates'?'Comunicación de proyectos':'Tus proyectos'}</h2></div>{staff&&admin&&<button className="button button-primary" onClick={()=>setShowProjectForm(!showProjectForm)}><Plus size={16}/> Nuevo proyecto</button>}</div><p className="portal-muted">Los proyectos completados o archivados permanecen en el historial. Eliminar es definitivo y también retira sus documentos.</p>
