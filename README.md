@@ -1,7 +1,9 @@
 # Codexia Systems · Web corporativa
 
-## Estado
-Versión de desarrollo v1.10.4. **Preview compilado y desplegado en Vercel; CI y pruebas automatizadas correctas.** El proyecto Supabase existente está activo y las migraciones aplicadas. El dominio `codexiasystems.dpdns.org` ya está añadido al proyecto Vercel, pero aún requiere los registros DNS indicados en `docs/EMAIL_SETUP.md` y verificación. No se ha publicado a producción.
+## Estado vigente · 1 de diciembre de 2026
+**La versión actual está desplegada en producción** en `https://codexiasystems.dpdns.org/`. Vercel confirmó el deployment de producción como `READY`; GitHub CI y el build de producción finalizaron correctamente. Supabase está conectado y las migraciones CRM están aplicadas. Mailjet está configurado para avisos, confirmaciones, decisiones del CRM y seguimiento de eventos.
+
+El despliegue correcto no equivale a una certificación funcional completa: siguen pendientes pruebas manuales de extremo a extremo, aislamiento entre dos cuentas cliente, Auth/SMTP, Storage, accesibilidad y revisión visual multidispositivo. La guía vigente es `docs/CRM_WORKFLOW_AND_FINAL_QA.md`; los apartados de versiones anteriores de este README son notas históricas y pueden contener nombres de proveedores o estados ya sustituidos.
 
 ## Stack
 - React 18 + TypeScript + Vite
@@ -29,6 +31,7 @@ pnpm preview
 ```
 
 ## Rutas
+- `/panel/crm` CRM comercial interno (owner/admin/team según permisos).
 - `/` Inicio corporativo
 - `/servicios` Servicios
 - `/productos` Productos
@@ -47,7 +50,7 @@ pnpm preview
 - Instagram, Facebook y GitHub ya enlazan a los perfiles oficiales proporcionados por el propietario. LinkedIn y YouTube permanecen opcionales y solo aparecerán cuando se configuren URLs HTTPS válidas.
 
 ## Formularios de contacto y presupuesto
-Los formularios validan campos en el navegador y en el servidor, exigen consentimiento explícito, incorporan un campo honeypot y permiten copiar un resumen alternativo. El endpoint `POST /api/contact` recibe ambos formularios, valida y guarda en Supabase CRM; después intenta enviar mediante SMTP2GO un aviso al equipo y una confirmación al visitante cuando se configuran `SMTP2GO_API_KEY`, `CONTACT_TO_EMAIL` y `CONTACT_FROM_EMAIL` en Vercel. La solicitud se guarda primero en Supabase `leads`; si el correo falla, permanece registrada y el formulario comunica ese estado. La migración incluye un limitador persistente por hash HMAC de IP, consumido mediante una función SQL cuyo permiso de ejecución se reserva al rol `service_role`. Debe probarse con solicitudes concurrentes en Supabase Preview antes de producción.
+Los formularios validan campos en el navegador y en el servidor, exigen consentimiento explícito, incorporan un campo honeypot y permiten copiar un resumen alternativo. El endpoint `POST /api/contact` recibe ambos formularios, valida y guarda en Supabase CRM; después intenta enviar mediante Mailjet un aviso a los tres buzones internos (`CONTACT_TO_EMAIL`, `CONTACT_BUSINESS_EMAIL` y `CONTACT_CC_EMAIL`) y una confirmación al visitante cuando están configuradas las variables de Mailjet y remitente en Vercel. La solicitud se guarda primero en Supabase `leads`; si el correo falla, permanece registrada y el formulario comunica ese estado. La migración incluye un limitador persistente por hash HMAC de IP, consumido mediante una función SQL cuyo permiso de ejecución se reserva al rol `service_role`. Debe probarse con solicitudes concurrentes en Supabase Preview antes de producción.
 
 ## SEO y metadatos
 - Título y descripción por ruta.

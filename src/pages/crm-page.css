@@ -308,3 +308,18 @@
 .crm-lead-history-item>p{grid-column:1/-1;margin:2px 0 0;color:var(--crm-muted,#718096);white-space:pre-wrap;overflow-wrap:anywhere}
 .crm-record-controls{flex-wrap:wrap}
 @media(max-width:640px){.crm-lead-history-item{grid-template-columns:1fr}.crm-lead-history-item>small{text-align:left}}
+
+/* Optional phone capture when converting a request into a CRM contact. */
+.crm-acceptance-form {
+  display: grid; gap: 11px; margin-top: 12px; padding: 15px;
+  border: 1px solid rgba(52,190,130,.28); border-radius: 13px;
+  background: rgba(30,110,75,.12); color: var(--crm-text,#edf4ff);
+}
+.crm-acceptance-form p { margin: 0; color: var(--crm-muted,#9aacc8); font-size: .9rem; }
+.crm-acceptance-form label { display: grid; gap: 6px; color: var(--crm-text,#edf4ff); font-size: .9rem; }
+.crm-acceptance-form input {
+  width: 100%; box-sizing: border-box; padding: 11px 12px;
+  border: 1px solid rgba(52,190,130,.3); border-radius: 9px;
+  background: rgba(5,14,29,.88); color: #edf4ff; font: inherit;
+}
+.crm-acceptance-form input:focus-visible { outline: 2px solid rgba(91,220,160,.6); outline-offset: 2px; }

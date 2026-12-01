@@ -16,6 +16,7 @@
 ## Contactos
 
 - Al aceptar una solicitud, el servidor crea un contacto si no existe uno vinculado; si ya existe un vínculo válido, lo reutiliza.
+- Durante la aceptación, el administrador puede añadir un teléfono opcional. Si se deja vacío, el contacto queda sin teléfono y puede completarse más adelante desde Contactos. Si se escribe un número, el servidor valida su formato y lo guarda en `crm_contacts.phone`.
 - La creación del contacto y el cambio de estado ocurren en una sola función transaccional de base de datos.
 - Una solicitud rechazada nunca conserva `contact_id`. Se elimina únicamente la relación, no el registro de contacto.
 - Al anular una aceptación, se desvincula el contacto creado exclusivamente por esa aceptación. Ese contacto solo se elimina si no está referenciado por otra solicitud, oportunidad, presupuesto, tarea o actividad.
