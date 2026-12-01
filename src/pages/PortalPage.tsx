@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from 'react'
-import { Activity, ArrowDownToLine, BriefcaseBusiness, CheckCircle2, CircleAlert, FileText, FolderKanban, LogOut, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users } from 'lucide-react'
+import { Activity, ArrowDownToLine, BriefcaseBusiness, CheckCircle2, CircleAlert, FileText, FolderKanban, KeyRound, LogOut, Plus, RefreshCw, Send, ShieldCheck, Trash2, Users } from 'lucide-react'
 import { Link, Navigate } from 'react-router-dom'
 import { SiteFooter, SiteHeader } from '../components/SiteShell'
 import { useAuth } from '../auth/AuthProvider'
@@ -9,6 +9,7 @@ import type { TableRow } from '../lib/database.types'
 type Lead = Omit<TableRow<'leads'>, 'status'> & { status: 'new'|'reviewing'|'proposal'|'won'|'closed'|'rejected' }
 type Project = Omit<TableRow<'projects'>, 'status'> & { status: 'planning'|'active'|'paused'|'completed'|'archived' }
 type Profile = Pick<TableRow<'profiles'>, 'id'|'email'|'display_name'|'role'>
+type Invitation = { id:string; email:string; display_name:string; role:'client'|'team'|'admin'; status:'pending'|'accepted'|'rejected'|'expired'|'revoked'; created_at:string; expires_at:string; responded_at:string|null }
 type Update = Omit<TableRow<'project_updates'>, 'visibility'> & { visibility: 'internal'|'client' }
 type DocumentRow = Omit<TableRow<'project_documents'>, 'visibility'> & { visibility: 'internal'|'client' }
 const leadStatuses = [{value:'new',label:'Nueva'},{value:'reviewing',label:'En revisión'},{value:'proposal',label:'Propuesta'},{value:'won',label:'Convertida'},{value:'closed',label:'Cerrada'},{value:'rejected',label:'Rechazada'}]
@@ -22,6 +23,7 @@ export default function PortalPage() {
   const [leads,setLeads] = useState<Lead[]>([])
   const [projects,setProjects] = useState<Project[]>([])
   const [profiles,setProfiles] = useState<Profile[]>([])
+  const [invitations,setInvitations] = useState<Invitation[]>([])
   const [updates,setUpdates] = useState<Update[]>([])
   const [documents,setDocuments] = useState<DocumentRow[]>([])
   const [selectedProject,setSelectedProject] = useState('')
@@ -36,6 +38,7 @@ export default function PortalPage() {
   const [fileVisibility,setFileVisibility] = useState<'client'|'internal'>('client')
   const [inviteForm,setInviteForm] = useState({displayName:'',email:'',role:'client' as 'client'|'team'|'admin'})
   const [inviteBusy,setInviteBusy] = useState(false)
+  const [passwordForm,setPasswordForm] = useState({password:'',confirmation:''})
 
   const load = useCallback(async () => {
     if (!supabase || !user) return
@@ -52,6 +55,12 @@ export default function PortalPage() {
       if (profileResult.error) throw profileResult.error
       const projectRows = (projectResult.data || []) as Project[]
       setProjects(projectRows); setLeads((leadResult.data || []) as Lead[]); setProfiles((profileResult.data || []) as Profile[])
+      if (session && staff) {
+        const invitationResponse = await fetch('/api/invitations', { method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token}, body:JSON.stringify({action:'list'}) })
+        const invitationPayload = await invitationResponse.json()
+        if (!invitationResponse.ok) throw new Error(invitationPayload.error || 'No se pudieron cargar las invitaciones.')
+        setInvitations((invitationPayload.invitations || []) as Invitation[])
+      }
       const ids = projectRows.map(project=>project.id)
       if (ids.length) {
         const [updatesResult,documentsResult] = await Promise.all([
@@ -65,9 +74,27 @@ export default function PortalPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudieron cargar los datos del portal.')
     } finally { setBusy(false) }
-  },[user,staff])
+  },[user,staff,session])
 
   useEffect(()=>{ if (user && configured) void load() },[user,configured,load])
+  useEffect(()=>{
+    if (!admin || !session) return
+    const refreshInvitations = async () => {
+      try {
+        const response = await fetch('/api/invitations', { method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token}, body:JSON.stringify({action:'list'}) })
+        if (response.ok) {
+          const payload = await response.json()
+          const next = (payload.invitations || []) as Invitation[]
+          const beforeRejected = invitations.filter(invitation=>invitation.status==='rejected').length
+          const afterRejected = next.filter(invitation=>invitation.status==='rejected').length
+          if (afterRejected > beforeRejected) setFeedback('Notificación: una persona ha rechazado una invitación.')
+          setInvitations(next)
+        }
+      } catch { /* The next refresh or manual reload can recover transient network errors. */ }
+    }
+    const timer = window.setInterval(()=>void refreshInvitations(), 20000)
+    return ()=>window.clearInterval(timer)
+  },[admin,session,invitations])
   useEffect(()=>{ if (!selectedProject && projects[0]) setSelectedProject(projects[0].id) },[projects,selectedProject])
   const selected = useMemo(()=>projects.find(project=>project.id===selectedProject) || projects[0] || null,[projects,selectedProject])
   const visibleUpdates = useMemo(()=>updates.filter(update=>update.project_id===selected?.id),[updates,selected])
@@ -149,11 +176,24 @@ export default function PortalPage() {
     window.open(data.signedUrl,'_blank','noopener,noreferrer')
   }
 
+  async function changeOwnPassword(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !user) return
+    if (passwordForm.password.length < 10) { setError('La contraseña debe tener al menos 10 caracteres.'); return }
+    if (passwordForm.password !== passwordForm.confirmation) { setError('Las contraseñas no coinciden.'); return }
+    setInviteBusy(true); setError(''); setFeedback('')
+    const { error:passwordError } = await supabase.auth.updateUser({ password: passwordForm.password })
+    setInviteBusy(false)
+    if (passwordError) { setError(passwordError.message); return }
+    setPasswordForm({password:'',confirmation:''})
+    setFeedback('Tu contraseña se actualizó correctamente.')
+  }
+
   async function inviteUser(event:FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!session || !admin) return
     setInviteBusy(true);setError('');setFeedback('')
     try {
-      const response = await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({email:inviteForm.email,displayName:inviteForm.displayName,role:inviteForm.role})})
+      const response = await fetch('/api/invitations',{method:'POST',headers:{'Content-Type':'application/json',Authorization:`Bearer ${session.access_token}`},body:JSON.stringify({action:'invite',email:inviteForm.email,displayName:inviteForm.displayName,role:inviteForm.role})})
       const result = await response.json()
       if (!response.ok) throw new Error(result.error || 'No se pudo enviar la invitación.')
       setInviteForm({displayName:'',email:'',role:'client'});setFeedback(result.message || 'Invitación enviada.');await load()
@@ -210,6 +250,7 @@ export default function PortalPage() {
   return <><SiteHeader/><main id="contenido" className="section-wrap portal-page">
     <div className="portal-top"><div><div className="section-kicker">CODEXIA SYSTEMS / ÁREA PRIVADA</div><h1 className="internal-title">Hola, <em>{String(profileName).split(' ')[0]}.</em></h1><p className="internal-intro">{staff?'Gestiona consultas, proyectos y comunicación con clientes.':'Aquí puedes seguir el estado de tus proyectos y consultar sus documentos.'}</p></div><div className="portal-top-actions"><span className="role-pill"><ShieldCheck size={14}/>{role==='owner'?'Propietario':role==='admin'?'Administrador':role==='team'?'Equipo':'Cliente'}</span>{staff&&<Link className="copy-button" to="/panel/crm"><BriefcaseBusiness size={15}/> Abrir CRM</Link>}<button className="copy-button" onClick={()=>void signOut()}><LogOut size={15}/> Cerrar sesión</button></div></div>
     {error&&<div className="portal-alert error" role="alert"><CircleAlert size={17}/>{error}</div>}{feedback&&<div className="portal-alert success" role="status"><CheckCircle2 size={17}/>{feedback}</div>}
+    <details className="portal-section"><summary style={{cursor:'pointer',fontWeight:700}}><KeyRound size={16} style={{display:'inline',verticalAlign:'middle',marginRight:8}}/>Seguridad de mi cuenta</summary><form className="portal-editor" onSubmit={changeOwnPassword}><p className="portal-muted">Cambia tu contraseña cuando lo necesites. Usa una contraseña única de al menos 10 caracteres.</p><div className="form-row"><label>Nueva contraseña<input type="password" required minLength={10} autoComplete="new-password" value={passwordForm.password} onChange={e=>setPasswordForm(old=>({...old,password:e.target.value}))}/></label><label>Confirmar contraseña<input type="password" required minLength={10} autoComplete="new-password" value={passwordForm.confirmation} onChange={e=>setPasswordForm(old=>({...old,confirmation:e.target.value}))}/></label></div><button className="button button-primary" disabled={inviteBusy}><KeyRound size={15}/>Actualizar contraseña</button></form></details>
     {staff&&<div className="portal-stats"><article><span><Users size={16}/> Consultas</span><strong>{leads.length}</strong><small>{leads.filter(lead=>lead.status==='new').length} nuevas</small></article><article><span><FolderKanban size={16}/> Proyectos</span><strong>{projects.length}</strong><small>{projects.filter(project=>project.status==='active').length} activos</small></article><article><span><Activity size={16}/> Actualizaciones</span><strong>{updates.length}</strong><small>En todos los proyectos</small></article></div>}
     {staff&&<nav className="portal-tabs" aria-label="Secciones del panel">{([{id:'overview',label:'Resumen'},{id:'leads',label:'Consultas'},{id:'projects',label:'Proyectos'},{id:'updates',label:'Actualizaciones'},...(admin?[{id:'users',label:'Usuarios'} as const]:[])] as const).map(item=><button type="button" key={item.id} aria-pressed={tab===item.id} className={tab===item.id?'active':''} onClick={()=>setTab(item.id)}>{item.label}</button>)}</nav>}
     {(!staff||tab==='overview'||tab==='projects'||tab==='updates')&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">{staff?'SEGUIMIENTO':'TU ESPACIO'}</div><h2>{staff&&tab==='overview'?'Proyectos recientes':staff&&tab==='updates'?'Comunicación de proyectos':'Tus proyectos'}</h2></div>{staff&&admin&&<button className="button button-primary" onClick={()=>setShowProjectForm(!showProjectForm)}><Plus size={16}/> Nuevo proyecto</button>}</div><p className="portal-muted">Los proyectos completados o archivados permanecen en el historial. Eliminar es definitivo y también retira sus documentos.</p>
@@ -223,7 +264,7 @@ export default function PortalPage() {
     </section>}
     {staff&&tab==='leads'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">CRM / ENTRADAS</div><h2>Consultas recibidas</h2></div><button className="copy-button" onClick={()=>void load()}><RefreshCw size={15}/> Actualizar</button></div>{leads.length===0?<div className="portal-empty"><Users size={25}/><strong>No hay consultas registradas.</strong></div>:<div className="portal-leads">{leads.map(lead=><article className="portal-lead-card" key={lead.id}><div className="portal-lead-top"><div><strong>{lead.name}</strong><a href={`mailto:${lead.email}`}>{lead.email}</a></div><small>{dateLabel(lead.created_at)}</small></div><div className="portal-lead-tags"><span>{lead.service}</span>{lead.budget&&<span>{lead.budget}</span>}{lead.organization&&<span>{lead.organization}</span>}</div><p>{lead.details}</p>{lead.features&&<p><strong>Necesidades:</strong> {lead.features}</p>}<div className="portal-lead-bottom"><span>{lead.timing||'Sin plazo indicado'}</span><select aria-label={`Estado de consulta de ${lead.name}`} value={lead.status} disabled={!admin} onChange={e=>void updateLeadStatus(lead,e.target.value as Lead['status'])}>{leadStatuses.map(status=><option key={status.value} value={status.value}>{status.label}</option>)}</select></div></article>)}</div>}</section>}
     {staff&&tab==='updates'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">HISTORIAL</div><h2>Actividad reciente</h2></div></div>{updates.length?updates.map(update=><article className="portal-update-card" key={update.id}><div><strong>{update.title}</strong><small>{projects.find(project=>project.id===update.project_id)?.name||'Proyecto'} · {dateLabel(update.created_at)}</small></div><p>{update.body}</p></article>):<div className="portal-empty"><Activity size={25}/><strong>Sin actualizaciones todavía.</strong></div>}</section>}
-    {staff&&admin&&tab==='users'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">ACCESOS / EQUIPO Y CLIENTES</div><h2>Administrar usuarios</h2></div></div><form className="portal-editor" onSubmit={inviteUser}><h4>Invitar una cuenta</h4><div className="form-row"><label>Nombre *<input required minLength={2} maxLength={100} value={inviteForm.displayName} onChange={e=>setInviteForm(old=>({...old,displayName:e.target.value}))}/></label><label>Correo electrónico *<input required type="email" maxLength={160} value={inviteForm.email} onChange={e=>setInviteForm(old=>({...old,email:e.target.value}))}/></label></div><label>Rol inicial<select value={inviteForm.role} onChange={e=>setInviteForm(old=>({...old,role:e.target.value as 'client'|'team'|'admin'}))}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}</select></label><button className="button button-primary" disabled={inviteBusy}><Send size={15}/>{inviteBusy?'Enviando invitación…':'Enviar invitación'}</button><p className="portal-muted">La persona recibirá un correo para establecer su contraseña. Los roles de propietario no se asignan desde esta interfaz.</p></form><div className="portal-user-list">{profiles.map(profile=><article className="portal-user-row" key={profile.id}><div><strong>{profile.display_name||'Usuario sin nombre'}</strong><small>{profile.email || profile.id}</small></div><div className="portal-top-actions"><select aria-label={`Rol de ${profile.display_name||profile.id}`} value={profile.role} disabled={profile.id===user?.id || profile.role==='owner' || (profile.role==='admin' && role!=='owner')} onChange={e=>void changeUserRole(profile,e.target.value as 'client'|'team'|'admin')}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}{profile.role==='owner'&&<option value="owner">Propietario</option>}</select>{profile.id!==user?.id && profile.role!=='owner' && (role==='owner' || profile.role==='client' || profile.role==='team') && <button type="button" className="copy-button" disabled={inviteBusy} onClick={()=>void deleteUser(profile)}><Trash2 size={14}/> Eliminar</button>}</div></article>)}</div></section>}
+    {staff&&admin&&tab==='users'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">ACCESOS / EQUIPO Y CLIENTES</div><h2>Administrar usuarios</h2></div></div><form className="portal-editor" onSubmit={inviteUser}><h4>Invitar una cuenta</h4><div className="form-row"><label>Nombre *<input required minLength={2} maxLength={100} value={inviteForm.displayName} onChange={e=>setInviteForm(old=>({...old,displayName:e.target.value}))}/></label><label>Correo electrónico *<input required type="email" maxLength={160} value={inviteForm.email} onChange={e=>setInviteForm(old=>({...old,email:e.target.value}))}/></label></div><label>Rol inicial<select value={inviteForm.role} onChange={e=>setInviteForm(old=>({...old,role:e.target.value as 'client'|'team'|'admin'}))}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}</select></label><button className="button button-primary" disabled={inviteBusy}><Send size={15}/>{inviteBusy?'Enviando invitación…':'Enviar invitación'}</button><p className="portal-muted">La invitación no crea una cuenta todavía. La persona recibirá enlaces separados para aceptar o rechazar. Si acepta, recibirá un segundo correo para crear su contraseña.</p></form><div className="portal-user-list">{profiles.map(profile=><article className="portal-user-row" key={profile.id}><div><strong>{profile.display_name||'Usuario sin nombre'}</strong><small>{profile.email || profile.id}</small></div><div className="portal-top-actions"><select aria-label={`Rol de ${profile.display_name||profile.id}`} value={profile.role} disabled={profile.id===user?.id || profile.role==='owner' || (profile.role==='admin' && role!=='owner')} onChange={e=>void changeUserRole(profile,e.target.value as 'client'|'team'|'admin')}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}{profile.role==='owner'&&<option value="owner">Propietario</option>}</select>{profile.id!==user?.id && profile.role!=='owner' && (role==='owner' || profile.role==='client' || profile.role==='team') && <button type="button" className="copy-button" disabled={inviteBusy} onClick={()=>void deleteUser(profile)}><Trash2 size={14}/> Eliminar</button>}</div></article>)}</div><div className="portal-user-list"><h4>Invitaciones enviadas</h4>{invitations.some(invitation=>invitation.status==='rejected')&&<div className="portal-alert" role="status"><CircleAlert size={17}/>Una o más personas han rechazado una invitación. Revisa el estado en esta lista.</div>}{invitations.length===0?<p className="portal-muted">Todavía no hay invitaciones registradas.</p>:invitations.map(invitation=><article className="portal-user-row" key={invitation.id}><div><strong>{invitation.display_name} · {invitation.email}</strong><small>{invitation.role==='admin'?'Administrador':invitation.role==='team'?'Equipo':'Cliente'} · Enviada {dateLabel(invitation.created_at)}{invitation.status==='pending'?' · Caduca '+dateLabel(invitation.expires_at):invitation.responded_at?' · Respondida '+dateLabel(invitation.responded_at):''}</small></div><span className={'role-pill'}>{invitation.status==='pending'?'Pendiente':invitation.status==='accepted'?'Aceptada':invitation.status==='rejected'?'Rechazada':invitation.status==='expired'?'Caducada':'Revocada'}</span></article>)}</div></section>}
     <div className="portal-bottom-note"><ShieldCheck size={16}/> El acceso a consultas, proyectos y documentos se controla mediante políticas de seguridad en la base de datos. <Link to="/privacidad">Privacidad</Link></div>
   </main><SiteFooter/></>
 }
