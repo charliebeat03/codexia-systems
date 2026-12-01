@@ -161,7 +161,7 @@ export default async function handler(req, res) {
   const resendMap = {
     notify: { type: 'reject', allowed: lead.status === 'rejected', sentAt: lead.rejection_email_sent_at, delivery: lead.rejection_email_delivery_status, action: 'resend_rejection' },
     resend_acceptance: { type: 'accept', allowed: lead.status === 'accepted', sentAt: lead.acceptance_email_sent_at, delivery: lead.acceptance_email_delivery_status, action: 'resend_acceptance' },
-    resend_reversal: { type: 'revoke', allowed: ['acceptance_revoked','cancelled'].includes(lead.status), sentAt: lead.reversal_email_sent_at, delivery: lead.reversal_email_delivery_status, action: 'resend_reversal' },
+    resend_reversal: { type: lead.status === 'cancelled' ? 'cancel' : 'revoke', allowed: ['acceptance_revoked','cancelled'].includes(lead.status), sentAt: lead.reversal_email_sent_at, delivery: lead.reversal_email_delivery_status, action: 'resend_reversal' },
   }
   let emailType
   let historyAction = action
