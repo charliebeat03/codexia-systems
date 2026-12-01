@@ -298,3 +298,13 @@
 .crm-rejection-summary.crm-rejection-confirmed small {
   color: var(--muted,#66736d);
 }
+
+.crm-lead-history{margin-top:14px;padding:13px 15px;border:1px solid var(--crm-border,#dce5ee);border-radius:12px;background:var(--crm-surface-soft,rgba(120,140,160,.06))}
+.crm-lead-history>b{display:block;margin-bottom:8px;font-size:.82rem;color:var(--crm-text,#243247)}
+.crm-lead-history-item{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 12px;padding:8px 0;border-top:1px solid var(--crm-border,#dce5ee);font-size:.82rem}
+.crm-lead-history-item:first-of-type{border-top:0}
+.crm-lead-history-item>span{font-weight:650;color:var(--crm-text,#243247)}
+.crm-lead-history-item>small{color:var(--crm-muted,#718096);text-align:right}
+.crm-lead-history-item>p{grid-column:1/-1;margin:2px 0 0;color:var(--crm-muted,#718096);white-space:pre-wrap;overflow-wrap:anywhere}
+.crm-record-controls{flex-wrap:wrap}
+@media(max-width:640px){.crm-lead-history-item{grid-template-columns:1fr}.crm-lead-history-item>small{text-align:left}}
