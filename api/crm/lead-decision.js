@@ -148,6 +148,8 @@ export default async function handler(req, res) {
   const leadId = clean(body.leadId, 64)
   const action = clean(body.action, 30)
   const reason = clean(body.reason, 1200)
+  const phone = clean(body.phone, 40)
+  if (body.phone != null && phone && (!/^[+0-9().\\-\\s]+$/.test(phone) || phone.replace(/\\D/g,'').length < 5 || phone.replace(/\\D/g,'').length > 20)) return res.status(400).json({ error: 'El teléfono debe contener entre 5 y 20 dígitos y solo caracteres habituales de un número telefónico.' })
   const actions = ['approve','reject','notify','revoke_acceptance','cancel','resend_acceptance','resend_reversal']
   if (!uuidPattern.test(leadId) || !actions.includes(action)) return res.status(400).json({ error: 'Indica una solicitud y una acción válidas.' })
   if (['reject','revoke_acceptance','cancel'].includes(action) && reason.length < 8) return res.status(400).json({ error: 'Indica un motivo de al menos 8 caracteres.' })
