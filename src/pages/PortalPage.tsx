@@ -82,12 +82,19 @@ export default function PortalPage() {
     const refreshInvitations = async () => {
       try {
         const response = await fetch('/api/invitations', { method:'POST', headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token}, body:JSON.stringify({action:'list'}) })
-        if (response.ok) { const payload = await response.json(); setInvitations((payload.invitations || []) as Invitation[]) }
+        if (response.ok) {
+          const payload = await response.json()
+          const next = (payload.invitations || []) as Invitation[]
+          const beforeRejected = invitations.filter(invitation=>invitation.status==='rejected').length
+          const afterRejected = next.filter(invitation=>invitation.status==='rejected').length
+          if (afterRejected > beforeRejected) setFeedback('Notificación: una persona ha rechazado una invitación.')
+          setInvitations(next)
+        }
       } catch { /* The next refresh or manual reload can recover transient network errors. */ }
     }
     const timer = window.setInterval(()=>void refreshInvitations(), 20000)
     return ()=>window.clearInterval(timer)
-  },[admin,session,tab])
+  },[admin,session,tab,invitations])
   useEffect(()=>{ if (!selectedProject && projects[0]) setSelectedProject(projects[0].id) },[projects,selectedProject])
   const selected = useMemo(()=>projects.find(project=>project.id===selectedProject) || projects[0] || null,[projects,selectedProject])
   const visibleUpdates = useMemo(()=>updates.filter(update=>update.project_id===selected?.id),[updates,selected])
