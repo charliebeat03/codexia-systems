@@ -33,8 +33,7 @@ export default function InvitationPage() {
     {error && <div className="portal-alert error" role="alert"><CircleAlert size={17}/>{error}</div>}
     {message && <div className="portal-alert success" role="status"><CheckCircle2 size={17}/>{message}</div>}
     {valid && !message && <div style={{display:'flex',gap:12,flexWrap:'wrap',marginTop:24}}>
-      <button className="button button-primary" disabled={busy} onClick={()=>void respond('accept')}><ShieldCheck size={16}/>{busy&&action==='accept'?'Procesando…':'Aceptar invitación'}</button>
-      <button className="copy-button" disabled={busy} onClick={()=>void respond('reject')}><XCircle size={16}/>{busy&&action==='reject'?'Procesando…':'Rechazar invitación'}</button>
+      {action==='accept' ? <button className="button button-primary" disabled={busy} onClick={()=>void respond('accept')}><ShieldCheck size={16}/>{busy?'Procesando…':'Confirmar aceptación'}</button> : <button className="copy-button" disabled={busy} onClick={()=>void respond('reject')}><XCircle size={16}/>{busy?'Procesando…':'Confirmar rechazo'}</button>}
     </div>}
     <p className="portal-muted" style={{marginTop:24}}>Si aceptas, recibirás otro correo con tu dirección de acceso y un enlace seguro para crear tu contraseña. Si rechazas, no se creará ninguna cuenta.</p>
     <Link to="/" className="copy-button">Volver a Codexia Systems</Link>
