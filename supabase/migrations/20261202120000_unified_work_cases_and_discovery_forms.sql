@@ -208,21 +208,29 @@ set search_path = ''
 as $function$
 declare
   submission_status text;
+  target_submission_id uuid;
 begin
   if tg_table_name = 'discovery_submissions' then
     if old.status = 'submitted' then
       raise exception 'Submitted discovery responses are immutable';
     end if;
-    return case when tg_op = 'DELETE' then old else new end;
+    if tg_op = 'DELETE' then return old; end if;
+    return new;
   end if;
 
+  if tg_op = 'DELETE' then
+    target_submission_id := old.submission_id;
+  else
+    target_submission_id := new.submission_id;
+  end if;
   select s.status into submission_status
   from public.discovery_submissions s
-  where s.id = case when tg_op = 'DELETE' then old.submission_id else new.submission_id end;
+  where s.id = target_submission_id;
   if submission_status = 'submitted' then
     raise exception 'Answers belonging to a submitted response are immutable';
   end if;
-  return case when tg_op = 'DELETE' then old else new end;
+  if tg_op = 'DELETE' then return old; end if;
+  return new;
 end;
 $function$;
 
