@@ -54,7 +54,9 @@ export default async function handler(req,res) {
     if(!items?.length)return response(res,422,{error:'El presupuesto no tiene partidas.'})
     if(quote.valid_until&&new Date(quote.valid_until+'T23:59:59Z')<new Date())return response(res,422,{error:'La vigencia del presupuesto ya terminó.'})
 
-    const versionNumber=quote.status==='sent'?Number(quote.current_version||1)+1:Number(quote.current_version||1)
+    const {data:priorVersions,error:priorVersionError}=await db.from('crm_quote_versions').select('version_number').eq('quote_id',quote.id).order('version_number',{ascending:false}).limit(1)
+    if(priorVersionError)return response(res,500,{error:'No se pudo calcular la siguiente versión.'})
+    const versionNumber=Number(priorVersions?.[0]?.version_number||0)+1
     const snapshot={quote_number:quote.quote_number,version_number:versionNumber,created_at:new Date().toISOString(),valid_until:quote.valid_until,currency:quote.currency,subtotal:quote.subtotal,discount:quote.discount,total:quote.total,notes:quote.notes,scope:[quote.notes,...items.map(item=>'- '+item.description+' ('+item.quantity+' × '+item.unit_price+' '+quote.currency+')')].filter(Boolean).join('\\n'),contact:{display_name:contact.display_name,organization_name:contact.organization_name,email:contact.email},items:items.map(({description,quantity,unit_price,line_total})=>({description,quantity,unit_price,line_total}))}
     const {data:version,error:vError}=await db.from('crm_quote_versions').insert({quote_id:quote.id,version_number:versionNumber,snapshot,created_by:auth.user.id}).select('id').single()
     if(vError)return response(res,500,{error:'No se pudo guardar la versión inmutable del presupuesto: '+vError.message})
