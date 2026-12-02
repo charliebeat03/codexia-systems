@@ -250,6 +250,7 @@ comment on table public.discovery_submissions is 'Draft responses can be resumed
 alter table public.discovery_form_links
   add column if not exists email_status text not null default 'not_attempted',
   add column if not exists email_attempted_at timestamptz,
+  add column if not exists email_event_at timestamptz,
   add column if not exists email_message_id text,
   add column if not exists email_message_uuid text,
   add column if not exists email_detail text;
