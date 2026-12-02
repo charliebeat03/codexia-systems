@@ -39,7 +39,7 @@ function validateValue(question, value) {
     return allowed ? null : invalid
   }
   if (question.type === 'multiple_choice') {
-    return Array.isArray(value) && value.every((item) => question.options.includes(item) || (question.allowOther && typeof item === 'string' && item.startsWith('Otro:') && item.slice(5).trim().length > 0)) ? null : invalid
+    return Array.isArray(value) && value.length <= 30 && value.every((item) => question.options.includes(item) || (question.allowOther && typeof item === 'string' && item.startsWith('Otro:') && item.slice(5).trim().length > 0)) ? null : invalid
   }
   if (question.type === 'yes_no') return value === 'Sí' || value === 'No' || value === true || value === false ? null : invalid
   if (question.type === 'file') return Array.isArray(value) && value.length === 0 ? null : 'La carga de archivos se habilitará en el siguiente bloque. No adjuntes archivos por este formulario todavía.'
@@ -122,6 +122,9 @@ export default async function handler(req, res) {
     if (validation) return send(res,422,{error:validation})
     answers[questionId] = value
   }
+  const hiddenQuestionIds = questions.filter((question) => !isVisible(question,answers,byId)).map((question) => question.id)
+  for (const questionId of hiddenQuestionIds) delete answers[questionId]
+
   if (action === 'submit') {
     for (const question of questions) {
       if (question.required && isVisible(question,answers,byId) && (answers[question.id] === undefined || answers[question.id] === null || answers[question.id] === '')) {
@@ -147,7 +150,11 @@ export default async function handler(req, res) {
     if (nameError) return send(res,502,{error:'No se pudo actualizar el nombre del borrador.'})
   }
 
-  const answerRows = Object.entries(incoming).map(([question_id,answer]) => ({submission_id:submission.id,question_id,answer,updated_at:new Date().toISOString()}))
+  if (hiddenQuestionIds.length) {
+    const { error: hiddenDeleteError } = await db.from('discovery_answers').delete().eq('submission_id',submission.id).in('question_id',hiddenQuestionIds)
+    if (hiddenDeleteError) return send(res,502,{error:'No se pudieron actualizar las respuestas condicionales. Inténtalo de nuevo.'})
+  }
+  const answerRows = Object.entries(incoming).filter(([questionId]) => !hiddenQuestionIds.includes(questionId)).map(([question_id,answer]) => ({submission_id:submission.id,question_id,answer,updated_at:new Date().toISOString()}))
   if (answerRows.length) {
     const { error: upsertError } = await db.from('discovery_answers').upsert(answerRows,{onConflict:'submission_id,question_id'})
     if (upsertError) return send(res,502,{error:'No se pudieron guardar todas las respuestas. Puedes volver a intentarlo.'})
