@@ -230,3 +230,14 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 ### Compatibilidad con el CRM actual
 - Al convertir una oportunidad existente en proyecto, un trigger vincula ese proyecto al expediente de su solicitud original mediante `crm_opportunities.lead_id`.
 - El vínculo sincroniza cliente y proyecto y registra un evento, evitando crear un segundo expediente.
+
+
+### Publicación y respuesta de formularios
+- El propietario/admin puede publicar un borrador para un correo destinatario. El servidor crea un token aleatorio de 256 bits, guarda únicamente su SHA-256 y genera un enlace con caducidad (14 días por defecto, máximo 30).
+- Mailjet registra aceptación del envío separada de entrega real; el webhook ahora actualiza el estado de los enlaces de formularios.
+- Si Mailjet no acepta el correo, el enlace permanece visible para copiarlo manualmente. No se afirma que el correo llegó.
+- Nueva ruta pública `/formulario?token=...`, excluida de indexación. El cliente puede revisar preguntas, guardar borrador y regresar con el mismo enlace.
+- El endpoint valida respuestas por tipo, obligatoriedad y condiciones; limpia respuestas de preguntas que dejan de ser visibles.
+- Al enviar, la respuesta y sus respuestas quedan inmutables. El formulario se cierra y los otros enlaces dejan de aceptar respuestas.
+- Los formularios publicados no se editan; para ampliar información se crea un formulario complementario, conservando las respuestas anteriores.
+- La carga de archivos todavía no está habilitada. El tipo de pregunta existe en el esquema, pero el cliente ve una indicación y no puede enviar un archivo falso como respuesta.
