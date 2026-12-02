@@ -21,6 +21,28 @@ async function notify(to,subject,heading,bodyText,customId){
   return r.ok&&data?.Messages?.[0]?.Status==='success'
  }catch{return false}
 }
+async function inviteClientIfNeeded(db,email,name,quoteId){
+ const {data:profile}=await db.from('profiles').select('id').eq('role','client').ilike('email',email).maybeSingle()
+ if(profile)return {sent:false,alreadyActive:true}
+ const {data:pending}=await db.from('account_invitations').select('id').eq('status','pending').ilike('email',email).maybeSingle()
+ if(pending)return {sent:false,alreadyInvited:true}
+ const {data:owner}=await db.from('profiles').select('id').eq('role','owner').order('created_at',{ascending:true}).limit(1).maybeSingle()
+ if(!owner)return {sent:false,error:'No se encontró el propietario para generar la invitación.'}
+ const token=requireToken()
+ const origin=clean(process.env.PUBLIC_SITE_URL,300).replace(/\/$/,'')
+ if(!/^https:\/\//i.test(origin))return {sent:false,error:'PUBLIC_SITE_URL no está configurado.'}
+ const expires=new Date(Date.now()+7*86400000).toISOString()
+ const {data:invite,error}=await db.from('account_invitations').insert({email,display_name:name,role:'client',token_hash:hash(token),status:'pending',created_by:owner.id,expires_at:expires}).select('id').single()
+ if(error||!invite)return {sent:false,error:'No se pudo crear la invitación de acceso.'}
+ const accept=origin+'/invitacion?token='+token+'&action=accept'
+ const reject=origin+'/invitacion?token='+token+'&action=reject'
+ const html='<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Activa tu espacio de cliente · Codexia Systems</h2><p>Hola '+name.replace(/[&<>"]/g,'')+'.</p><p>Tu propuesta fue aceptada y ya hemos creado el proyecto. Para consultar avances y documentos, activa tu cuenta de cliente desde este enlace seguro:</p><p><a href="'+accept+'">Activar mi cuenta</a></p><p>Si no deseas crear el acceso, puedes <a href="'+reject+'">rechazar la invitación</a>. El enlace caduca en siete días.</p><p>Codexia Systems</p></div>'
+ const sent=await notify(email,'Activa tu espacio de cliente · Codexia Systems','Tu proyecto ya está en marcha','Tu propuesta fue aceptada. Activa tu espacio privado para consultar avances y documentos: '+accept,'client-activation:'+invite.id)
+ if(!sent){await db.from('account_invitations').delete().eq('id',invite.id);return {sent:false,error:'No se pudo enviar el enlace de activación.'}}
+ await db.from('activity_log').insert({actor_id:owner.id,entity_type:'invitation',entity_id:invite.id,action:'client_invited_after_quote_acceptance',summary:'Invitación de cliente generada tras aceptar el presupuesto #'+quoteId+'.'})
+ return {sent:true}
+}
+function requireToken(){return require('node:crypto').randomBytes(32).toString('hex')}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store')
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'Método no permitido.'})}
@@ -55,5 +77,6 @@ export default async function handler(req,res){
   ?'Hola '+name+', hemos registrado tu aceptación del presupuesto #'+data.quote_number+'. El proyecto '+data.project_id+' ya fue creado y figura En curso. El pago permanece pendiente de confirmación manual y no se considera realizado por aceptar la propuesta.'
   :'Hola '+name+', hemos registrado tu respuesta sobre el presupuesto #'+data.quote_number+'. Gracias por informarnos. Si deseas conversar sobre ajustes, responde a este correo.'
  const emailSent=await notify(email,subject,accepted?'Tu propuesta ha sido aceptada':'Respuesta registrada',bodyText,'quote-decision:'+data.quote_id+':'+action)
- return res.status(200).json({ok:true,decision:action,projectId:data.project_id||null,quoteNumber:data.quote_number,paymentStatus:accepted?'unpaid':null,emailSent,message:accepted?'Aceptación registrada. El proyecto se creó automáticamente y está En curso. El pago sigue pendiente de confirmación externa.':'Hemos registrado el rechazo de la propuesta.'})
+ const activation=accepted?await inviteClientIfNeeded(db,email,name,data.quote_id):null
+ return res.status(200).json({ok:true,decision:action,projectId:data.project_id||null,quoteNumber:data.quote_number,paymentStatus:accepted?'unpaid':null,emailSent,activationInviteSent:activation?.sent||false,activationNotice:activation?.alreadyActive?'Ya tienes una cuenta de cliente.':activation?.alreadyInvited?'Ya existe una invitación pendiente para activar tu cuenta.':activation?.error||null,message:accepted?'Aceptación registrada. El proyecto se creó automáticamente y está En curso. El pago sigue pendiente de confirmación externa.':'Hemos registrado el rechazo de la propuesta.'})
 }
