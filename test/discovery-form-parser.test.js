@@ -14,7 +14,7 @@ Ayuda: Puedes usar el nombre comercial.
 **¿Necesitas catálogo?** [SÍ/NO]
 **¿Qué productos mostrarás?** [RESPUESTA LARGA]
 Mostrar si: "¿Qué tipo de negocio tienes?" = "Tienda"`)
-  assert.equal(form.title, 'Formulario: Sitio web')
+  assert.equal(form.title, 'Sitio web')
   assert.equal(form.sections[0].questions.length, 4)
   assert.equal(form.sections[0].questions[1].required, false)
   assert.equal(form.sections[0].questions[3].condition.questionId, 'que-tipo-de-negocio-tienes')
