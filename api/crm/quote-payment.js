@@ -14,21 +14,18 @@ export default async function handler(req,res){
  if(authError||!auth.user)return res.status(401).json({error:'La sesión no es válida.'})
  if(!['owner','admin'].includes(auth.user.app_metadata?.role))return res.status(403).json({error:'No tienes permisos para registrar pagos.'})
  let body;try{body=typeof req.body==='string'?JSON.parse(req.body):(req.body||{})}catch{return res.status(400).json({error:'Solicitud no válida.'})}
- const quoteId=clean(body.quoteId,64),amount=Number(body.amount),method=clean(body.method,80),reference=clean(body.reference,160),notes=clean(body.notes,1000)
+ const quoteId=clean(body.quoteId,64),amount=Number(body.amount)
  if(!uuid.test(quoteId)||!Number.isFinite(amount)||amount<=0)return res.status(400).json({error:'Indica un presupuesto y un importe válido.'})
- const {data:quote,error:qError}=await db.from('crm_quotes').select('id,quote_number,status,total,currency').eq('id',quoteId).maybeSingle()
- if(qError||!quote)return res.status(404).json({error:'No se encontró el presupuesto.'})
- if(quote.status!=='accepted')return res.status(409).json({error:'Solo se registran pagos de presupuestos aceptados.'})
- const {data:prior,error:pError}=await db.from('crm_quote_payments').select('amount').eq('quote_id',quoteId)
- if(pError)return res.status(500).json({error:'No se pudo consultar el historial de pagos.'})
- const paid=(prior||[]).reduce((sum,row)=>sum+Number(row.amount),0)
- const next=Number((paid+amount).toFixed(2))
- if(next>Number(quote.total)+0.005)return res.status(422).json({error:'El pago supera el saldo pendiente ('+Number(Math.max(0,quote.total-paid).toFixed(2))+' '+quote.currency+').'})
- const {error:insertError}=await db.from('crm_quote_payments').insert({quote_id:quoteId,amount,currency:quote.currency,payment_method:method||null,reference:reference||null,notes:notes||null,confirmed_by:auth.user.id,confirmed_at:new Date().toISOString()})
- if(insertError)return res.status(500).json({error:'No se pudo guardar la confirmación de pago.'})
- const status=next>=Number(quote.total)-0.005?'paid':'partial'
- const {error:updateError}=await db.from('crm_quotes').update({payment_status:status}).eq('id',quoteId).eq('status','accepted')
- if(updateError)return res.status(500).json({error:'El pago quedó registrado, pero no se pudo actualizar el resumen. Actualiza el CRM y revisa el historial.'})
- await db.from('activity_log').insert({actor_id:auth.user.id,entity_type:'quote',entity_id:quoteId,action:'payment_manually_confirmed',summary:'Pago externo confirmado manualmente para presupuesto #'+quote.quote_number+': '+amount+' '+quote.currency+'. Total confirmado: '+next+'.'})
- return res.status(200).json({ok:true,paymentStatus:status,totalPaid:next,balance:Number(Math.max(0,quote.total-next).toFixed(2)),message:status==='paid'?'Pago completo registrado como confirmado.':'Pago parcial registrado como confirmado.'})
+ const {data,error}=await db.rpc('crm_record_quote_payment',{
+  p_quote_id:quoteId,p_amount:amount,p_payment_method:clean(body.method,80),
+  p_reference:clean(body.reference,160),p_notes:clean(body.notes,1000),p_actor_id:auth.user.id
+ })
+ if(error){
+  const msg=error.message||''
+  if(msg.includes('QUOTE_NOT_FOUND'))return res.status(404).json({error:'No se encontró el presupuesto.'})
+  if(msg.includes('QUOTE_NOT_ACCEPTED'))return res.status(409).json({error:'Solo se registran pagos de presupuestos aceptados.'})
+  if(msg.includes('PAYMENT_EXCEEDS_BALANCE'))return res.status(422).json({error:'El importe supera el saldo pendiente. Actualiza el CRM y vuelve a comprobarlo.'})
+  return res.status(500).json({error:'No se pudo registrar el pago confirmado.'})
+ }
+ return res.status(200).json({ok:true,paymentStatus:data.payment_status,totalPaid:data.total_paid,balance:data.balance,message:data.payment_status==='paid'?'Pago completo registrado como confirmado.':'Pago parcial registrado como confirmado.'})
 }
