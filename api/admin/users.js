@@ -124,7 +124,14 @@ export default async function handler(req, res) {
       .eq('assigned_to', userId).in('status', ['pending', 'in_progress'])
     if (taskError) return response(res, 502, { error: 'No se pudo comprobar las tareas asignadas.' })
     if ((activeTaskCount || 0) > 0) {
-      return response(res, 409, { error: `Esta persona tiene ${activeTaskCount} tarea(s) pendiente(s). Reasígnalas antes de retirar su acceso para no dejar trabajo sin responsable.` })
+      if (body.reassignTasks !== true) {
+        return response(res, 409, { error: `Esta persona tiene ${activeTaskCount} tarea(s) pendiente(s). Confirma si deseas reasignarlas a tu cuenta antes de retirar su acceso.`, activeTaskCount })
+      }
+      const { error: reassignError } = await admin.from('crm_tasks')
+        .update({ assigned_to: actor.id })
+        .eq('assigned_to', userId)
+        .in('status', ['pending', 'in_progress'])
+      if (reassignError) return response(res, 502, { error: 'No se pudieron reasignar las tareas. No se retiró el acceso.' })
     }
 
     const nextMetadata = { ...(target.app_metadata || {}), account_status: 'inactive' }
