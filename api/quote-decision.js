@@ -40,6 +40,7 @@ async function inviteClientIfNeeded(db,email,name,quoteId){
  const html='<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Activa tu espacio de cliente · Codexia Systems</h2><p>Hola '+name.replace(/[&<>"]/g,'')+'.</p><p>Tu propuesta fue aceptada y ya hemos creado el proyecto. Para consultar avances y documentos, activa tu cuenta de cliente desde este enlace seguro:</p><p><a href="'+accept+'">Activar mi cuenta</a></p><p>Si no deseas crear el acceso, puedes <a href="'+reject+'">rechazar la invitación</a>. El enlace caduca en siete días.</p><p>Codexia Systems</p></div>'
  const sent=await notify(email,'Activa tu espacio de cliente · Codexia Systems','Tu proyecto ya está en marcha','Tu propuesta fue aceptada. Activa tu espacio privado para consultar avances y documentos: '+accept,'client-activation:'+invite.id,html)
  if(!sent){await db.from('account_invitations').delete().eq('id',invite.id);return {sent:false,error:'No se pudo enviar el enlace de activación.'}}
+ await db.from('account_invitations').update({email_status:'sent',email_attempted_at:new Date().toISOString(),email_custom_id:'client-activation:'+invite.id}).eq('id',invite.id)
  await db.from('activity_log').insert({actor_id:owner.id,entity_type:'invitation',entity_id:invite.id,action:'client_invited_after_quote_acceptance',summary:'Invitación de cliente generada tras aceptar el presupuesto #'+quoteId+'.'})
  return {sent:true}
 }
