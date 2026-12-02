@@ -3,6 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 
 const clean=(v,n=1200)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n)
 const hash=v=>createHash('sha256').update(v).digest('hex')
+const escapeHtml=v=>String(v).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))
 function client(){
  const url=clean(process.env.SUPABASE_URL,300).replace(/\/$/,'')
  const key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -14,7 +15,7 @@ async function notify(to,subject,heading,bodyText,customId,htmlOverride){
  const match=sender.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/)
  const from={Email:match?match[2].trim():sender,Name:match?match[1].replace(/^["']|["']$/g,'').trim():'Codexia Systems'}
  const auth=Buffer.from(process.env.MAILJET_API_KEY+':'+process.env.MAILJET_SECRET_KEY).toString('base64')
- const html='<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#243247;line-height:1.7"><h2>'+heading+'</h2><p>'+bodyText+'</p><p>Codexia Systems · Transformamos Procesos en Soluciones.</p></div>'
+ const html='<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#243247;line-height:1.7"><h2>'+escapeHtml(heading)+'</h2><p>'+escapeHtml(bodyText)+'</p><p>Codexia Systems · Transformamos Procesos en Soluciones.</p></div>'
  try{
   const r=await fetch('https://api.mailjet.com/v3.1/send',{method:'POST',headers:{Authorization:'Basic '+auth,'Content-Type':'application/json'},body:JSON.stringify({Messages:[{From:from,To:[{Email:to}],Subject:subject,HTMLPart:htmlOverride||html,TextPart:bodyText,CustomID:customId}]}),signal:AbortSignal.timeout(12000)})
   const data=await r.json().catch(()=>null)
