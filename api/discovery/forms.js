@@ -12,10 +12,13 @@ async function sendMail({ to, subject, html, text, customId }) {
   if (!process.env.MAILJET_API_KEY || !process.env.MAILJET_SECRET_KEY || !process.env.CONTACT_FROM_EMAIL) {
     return { ok:false, error:'Mailjet no está configurado.' }
   }
-  const match = String(process.env.CONTACT_FROM_EMAIL).match(/^\\s*(.*?)\\s*<([^<>]+)>\\s*$/)
+  const sender = String(process.env.CONTACT_FROM_EMAIL).trim()
+  const angleStart = sender.lastIndexOf('<')
+  const angleEnd = sender.lastIndexOf('>')
+  const hasNamedSender = angleStart >= 0 && angleEnd > angleStart
   const from = {
-    Email: match ? match[2].trim() : String(process.env.CONTACT_FROM_EMAIL).trim(),
-    Name: match ? match[1].replace(/^["']|["']$/g, '').trim() : 'Codexia Systems',
+    Email: hasNamedSender ? sender.slice(angleStart + 1, angleEnd).trim() : sender,
+    Name: hasNamedSender ? sender.slice(0, angleStart).replace(/^["']|["']$/g, '').trim() : 'Codexia Systems',
   }
   const credentials = Buffer.from(process.env.MAILJET_API_KEY + ':' + process.env.MAILJET_SECRET_KEY).toString('base64')
   try {
