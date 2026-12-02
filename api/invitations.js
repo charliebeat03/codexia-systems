@@ -71,13 +71,10 @@ export default async function handler(req, res) {
     const email=clean(body.email,160).toLowerCase(), displayName=clean(body.displayName,100), role=clean(body.role,20)
     if(!emailPattern.test(email)||displayName.length<2||!['client','team','admin'].includes(role)) return send(res,400,{error:'Indica nombre, correo y rol válidos.'})
     if(role==='admin'&&actorRole!=='owner') return send(res,403,{error:'Solo el propietario puede invitar administradores.'})
-    let existingUser
-    try { existingUser=await findAuthUser(admin,email) } catch { return send(res,503,{error:'No se pudo comprobar si ya existe una cuenta para ese correo.'}) }
-    if(existingUser) return send(res,409,{error:'Ya existe una cuenta de acceso con ese correo. Cambia su rol desde Usuarios o solicita la baja antes de invitarlo nuevamente.'})
     const {data:profile}=await admin.from('profiles').select('id').ilike('email',email).maybeSingle()
     if(profile) return send(res,409,{error:'Ya existe un perfil asociado a ese correo.'})
 
-    const {data:oldInvites,error:oldError}=await admin.from('account_invitations').select('id,status,expires_at,processing_started_at').ilike('email',email).in('status',['pending','processing'])
+    const {data:oldInvites,error:oldError}=await admin.from('account_invitations').select('id,status,expires_at,processing_started_at,display_name,role').ilike('email',email).in('status',['pending','processing'])
     if(oldError) return send(res,502,{error:'No se pudieron revisar las invitaciones anteriores.'})
     const now=new Date()
     for(const old of oldInvites||[]){
@@ -87,7 +84,10 @@ export default async function handler(req, res) {
         let acceptedUser=null
         try { acceptedUser=await findAuthUser(admin,email) } catch { return send(res,503,{error:'No se pudo recuperar una invitación interrumpida. Inténtalo más tarde.'}) }
         if(acceptedUser?.app_metadata?.invitation_id===old.id) {
-          await admin.from('account_invitations').update({status:'accepted',accepted_user_id:acceptedUser.id,responded_at:now.toISOString()}).eq('id',old.id).eq('status','processing')
+          const {error:profileRecoveryError}=await admin.from('profiles').upsert({id:acceptedUser.id,email,display_name:old.display_name,role:old.role},{onConflict:'id'})
+          if(profileRecoveryError) return send(res,502,{error:'Se encontró una cuenta creada durante una invitación interrumpida, pero no se pudo recuperar su perfil. Contacta con el propietario.'})
+          const {error:acceptRecoveryError}=await admin.from('account_invitations').update({status:'accepted',accepted_user_id:acceptedUser.id,responded_at:now.toISOString()}).eq('id',old.id).eq('status','processing')
+          if(acceptRecoveryError) return send(res,502,{error:'La cuenta existe, pero no se pudo finalizar su invitación interrumpida. Contacta con el propietario.'})
           continue
         }
         const {error:staleError}=await admin.from('account_invitations').update({status:'expired',responded_at:now.toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',old.id).eq('status','processing')
@@ -98,6 +98,10 @@ export default async function handler(req, res) {
       const {error}=await admin.from('account_invitations').update({status:nextStatus,responded_at:now.toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',old.id).eq('status','pending')
       if(error) return send(res,409,{error:'No se pudo invalidar una invitación anterior. No se creó una nueva.'})
     }
+
+    let existingUser
+    try { existingUser=await findAuthUser(admin,email) } catch { return send(res,503,{error:'No se pudo comprobar si ya existe una cuenta para ese correo.'}) }
+    if(existingUser) return send(res,409,{error:'Ya existe una cuenta de acceso con ese correo. Cambia su rol desde Usuarios o solicita la baja antes de invitarlo nuevamente.'})
 
     const token=randomBytes(32).toString('hex'), origin=clean(process.env.PUBLIC_SITE_URL,300).replace(/\/$/,'')
     if(!/^https:\/\//i.test(origin)) return send(res,503,{error:'Falta configurar PUBLIC_SITE_URL.'})
