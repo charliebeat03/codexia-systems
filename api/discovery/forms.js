@@ -159,7 +159,9 @@ export default async function handler(req, res) {
   if (action === 'publish') {
     const formId = clean(body.formId, 64)
     const recipientEmail = clean(body.recipientEmail, 160).toLowerCase()
-    if (!uuid.test(formId) || !recipientEmail.includes('@') || !recipientEmail.slice(recipientEmail.indexOf('@') + 1).includes('.')) {
+    const atIndex = recipientEmail.indexOf('@')
+    const domain = recipientEmail.slice(atIndex + 1)
+    if (!uuid.test(formId) || recipientEmail.length > 254 || atIndex < 1 || atIndex !== recipientEmail.lastIndexOf('@') || !domain.includes('.') || domain.startsWith('.') || domain.endsWith('.') || recipientEmail.includes(' ')) {
       return send(res, 400, { error: 'Formulario o correo destinatario no válido.' })
     }
     const { data: form, error: formError } = await db.from('discovery_forms')
