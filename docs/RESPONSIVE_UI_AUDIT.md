@@ -22,6 +22,9 @@ La revisión cubre la web pública y todas las superficies privadas, no solament
 - Reducir el espacio vertical de la cabecera.
 - Compactar los márgenes del título y la descripción.
 - Colocar el distintivo de rol en una fila propia y las acciones CRM/cerrar sesión en dos columnas equilibradas.
+- En cuentas de cliente, el único botón de cierre ocupa una anchura cómoda en lugar de quedar en media cuadrícula.
+- En tabletas pequeñas, la cabecera pasa a una composición vertical controlada.
+- Las pestañas del área privada se mantienen en una sola fila desplazable con el dedo.
 - Evitar que nombres largos y textos de botones provoquen desbordamientos.
 - Ajustar aún más el espaciado en pantallas de 380 px o menos.
 
