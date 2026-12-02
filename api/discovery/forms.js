@@ -54,10 +54,11 @@ export default async function handler(req, res) {
 
   const action = clean(body.action, 20)
   if (action === 'list') {
-    if (!uuid.test(clean(body.caseId, 64))) return send(res, 400, { error: 'Expediente no válido.' })
+    const caseId = clean(body.caseId, 64)
+    if (!uuid.test(caseId)) return send(res, 400, { error: 'Expediente no válido.' })
     const { data, error } = await db.from('discovery_forms')
       .select('id,case_id,title,description,status,current_version,created_at,updated_at')
-      .eq('case_id', body.caseId).order('created_at', { ascending: false })
+      .eq('case_id', caseId).order('created_at', { ascending: false })
     if (error) return send(res, 502, { error: 'No se pudieron cargar los formularios.' })
     return send(res, 200, { forms: data || [] })
   }
