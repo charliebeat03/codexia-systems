@@ -89,7 +89,7 @@ export default async function handler(req, res) {
     .select('id,status,respondent_name,respondent_email,submitted_at')
     .eq('form_link_id',link.id).maybeSingle()
   if (existingError) return send(res,502,{error:'No se pudo recuperar el borrador del formulario.'})
-  if (form.status === 'completed' && action !== 'inspect') return send(res,410,{error:'Este formulario ya fue completado.'})
+  if (form.status === 'completed' && !(action === 'inspect' && existing?.status === 'submitted')) return send(res,410,{error:'Este formulario ya fue completado.'})
   if (existing?.status === 'submitted' && action !== 'inspect') return send(res,409,{error:'Este formulario ya fue enviado. Las respuestas enviadas no se pueden modificar.'})
 
   if (action === 'inspect') {
@@ -102,7 +102,7 @@ export default async function handler(req, res) {
     return send(res,200,{
       form:{id:form.id,title:form.title,description:form.description,version:version.version,schema:version.schema},
       submission:existing || null,answers,
-      canEdit:existing?.status !== 'submitted',
+      canEdit:form.status !== 'completed' && existing?.status !== 'submitted',
     })
   }
 
