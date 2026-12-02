@@ -101,7 +101,7 @@ create index if not exists work_case_documents_case_idx on public.work_case_docu
 
 -- Backfill existing enquiries without creating duplicate contacts or opportunities.
 insert into public.work_cases(lead_id,contact_id,title,status,created_at,updated_at)
-select l.id,l.contact_id,coalesce(nullif(trim(l.service),''),'Solicitud de '||l.name),
+select l.id,l.contact_id,coalesce(nullif(trim(l.service),''),'Solicitud') || ' · ' || l.name,
   case
     when l.status='rejected' then 'rejected'
     when l.status in ('closed','cancelled') then 'closed'
@@ -122,7 +122,7 @@ as $function$
 begin
   insert into public.work_cases(lead_id,contact_id,title,status,created_at,updated_at)
   values (
-    new.id,new.contact_id,coalesce(nullif(trim(new.service),''),'Solicitud de '||new.name),
+    new.id,new.contact_id,coalesce(nullif(trim(new.service),''),'Solicitud') || ' · ' || new.name,
     case
       when new.status='rejected' then 'rejected'
       when new.status in ('closed','cancelled') then 'closed'
@@ -134,6 +134,7 @@ begin
   )
   on conflict (lead_id) do update set
     contact_id=excluded.contact_id,
+    title=excluded.title,
     status=excluded.status,
     updated_at=excluded.updated_at;
   return new;
