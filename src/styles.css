@@ -341,3 +341,19 @@
     width: min(100%, 240px);
   }
 }
+
+@media (max-width: 680px) {
+  /* The private-area section navigation stays on one readable, swipeable row. */
+  .portal-tabs {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: thin;
+    -webkit-overflow-scrolling: touch;
+  }
+  .portal-tabs button {
+    flex: 0 0 auto;
+    white-space: nowrap;
+  }
+}
