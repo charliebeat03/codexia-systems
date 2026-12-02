@@ -80,7 +80,7 @@ export default async function handler(req, res) {
     for(const old of oldInvites||[]){
       if(old.status==='processing') {
         const started=old.processing_started_at ? new Date(old.processing_started_at).getTime() : 0
-        if(!started || Date.now()-started < 15*60*1000) return send(res,409,{error:'Ya se está procesando una respuesta para este correo. Espera unos minutos y vuelve a intentarlo.'})
+        if(started && Date.now()-started < 15*60*1000) return send(res,409,{error:'Ya se está procesando una respuesta para este correo. Espera unos minutos y vuelve a intentarlo.'})
         let acceptedUser=null
         try { acceptedUser=await findAuthUser(admin,email) } catch { return send(res,503,{error:'No se pudo recuperar una invitación interrumpida. Inténtalo más tarde.'}) }
         if(acceptedUser?.app_metadata?.invitation_id===old.id) {
