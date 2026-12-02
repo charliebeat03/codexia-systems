@@ -1,0 +1,102 @@
+# Auditoría responsive y experiencia de usuario
+
+## Alcance obligatorio
+
+La revisión cubre la web pública y todas las superficies privadas, no solamente el CRM:
+
+- Navegación global, menú móvil, cabeceras, pie y rutas de retorno.
+- Acceso, recuperación de contraseña, invitaciones, aceptación/rechazo y configuración de cuenta.
+- Área privada de cliente, propietario, administrador y equipo.
+- CRM: resumen, consultas, contactos, oportunidades, tareas, actividad, presupuestos y catálogo.
+- Bandeja flotante de notificaciones, paneles, formularios, confirmaciones y estados vacíos.
+- Formularios públicos de descubrimiento, borradores, errores, validación y confirmación de envío.
+- Proyectos, documentos, descargas firmadas, requisitos y entregables cuando se complete su interfaz.
+- Estados de carga, errores de red, permisos insuficientes, sesiones caducadas y pantallas sin datos.
+
+## Defecto de cabecera del área privada
+
+**Problema comunicado:** en móvil se observa demasiado espacio entre el bloque superior de identidad/bienvenida y las acciones «Abrir CRM» y «Cerrar sesión».
+
+**Corrección aplicada en esta rama:**
+- Reducir el padding superior del área privada en móvil.
+- Reducir el espacio vertical de la cabecera.
+- Compactar los márgenes del título y la descripción.
+- Colocar el distintivo de rol en una fila propia y las acciones CRM/cerrar sesión en dos columnas equilibradas.
+- Evitar que nombres largos y textos de botones provoquen desbordamientos.
+- Ajustar aún más el espaciado en pantallas de 380 px o menos.
+
+La corrección está aplicada en CSS, pero su comprobación visual real queda pendiente de una preview accesible y pruebas en dispositivos/tamaños reales. No se debe marcar como verificada solo por inspección del código.
+
+## Matriz de tamaños para pruebas
+
+| Perfil | Anchos de referencia |
+|---|---|
+| Móvil estrecho | 320, 360 y 375 px |
+| Móvil habitual | 390,  Android 412 y 430 px |
+| Tablet | 600, 768 y 820 px |
+| Portátil | 1024, 1280 y 1366 px |
+| Escritorio | 1440 y 1920 px |
+
+Probar también orientación horizontal en móvil/tablet, zoom del navegador al 200 %, teclado virtual abierto y áreas seguras del dispositivo.
+
+## Lista de verificación visual y funcional
+
+### Estructura y navegación
+- [ ] No hay espacios verticales injustificados entre cabecera, título, acciones y contenido.
+- [ ] No hay scroll horizontal global ni elementos cortados.
+- [ ] Menú móvil abre/cierra, permite navegar y no tapa controles.
+- [ ] Botón atrás mantiene el contexto esperado y no abandona accidentalmente el CRM.
+- [ ] Cabeceras sticky no ocultan títulos ni anclas.
+- [ ] Footer no invade contenido ni acciones flotantes.
+
+### Área privada
+- [ ] Bienvenida, rol, «Abrir CRM» y «Cerrar sesión» quedan compactos y ordenados.
+- [ ] En móvil, las acciones no se separan excesivamente ni se comprimen.
+- [ ] El nombre del usuario puede ser largo sin romper la cuadrícula.
+- [ ] Las tarjetas de métricas se reorganizan sin texto cortado.
+- [ ] Pestañas accesibles mediante desplazamiento horizontal cuando sea necesario.
+- [ ] Formularios de seguridad, invitaciones, usuarios activos/inactivos y confirmaciones son utilizables con tacto.
+- [ ] Área de cliente no muestra acciones administrativas.
+- [ ] Carga, error, vacío y sesión expirada tienen estados comprensibles.
+
+### CRM
+- [ ] Cabecera CRM y retorno al área privada se ven correctamente.
+- [ ] Navegación por pestañas funciona con tacto y teclado.
+- [ ] Tablas tienen desplazamiento horizontal contenido, sin ensanchar toda la página.
+- [ ] Formularios y editores se convierten a una columna en móvil.
+- [ ] Acciones de cada tarjeta no se solapan.
+- [ ] Presupuestos, impresión y detalles no se recortan.
+- [ ] La bandeja de notificaciones permanece dentro del viewport y no tapa controles importantes.
+- [ ] Estados de error, confirmación y carga son distinguibles.
+
+### Formularios y documentos
+- [ ] Preguntas largas, opciones extensas y ayudas no rompen el diseño.
+- [ ] Validaciones y errores aparecen junto al contexto correcto.
+- [ ] Los enlaces públicos y las confirmaciones son legibles en móvil.
+- [ ] Adjuntos muestran nombre, tipo, tamaño, progreso y error cuando se implemente la carga.
+- [ ] Documentos privados solo ofrecen descargas autorizadas.
+
+### Accesibilidad y calidad
+- [ ] Contraste suficiente en texto, controles, estados y elementos deshabilitados.
+- [ ] Foco visible en todos los controles interactivos.
+- [ ] Botones táctiles con área cómoda y separación suficiente.
+- [ ] Etiquetas y nombres accesibles para iconos y campos.
+- [ ] Orden de tabulación lógico y sin trampas de foco.
+- [ ] Respeto a prefers-reduced-motion y reducción de transparencias.
+- [ ] Ningún texto importante depende solo del color.
+
+## Estado de verificación
+
+- **Inspección estática:** iniciada sobre PortalPage, CRMPage, CRMInbox, SiteShell y estilos globales.
+- **Corrección de cabecera privada:** aplicada en esta rama.
+- **Pruebas visuales en navegador y dispositivos:** pendientes; requieren preview accesible una vez disponible.
+- **Build, TypeScript, pruebas unitarias y E2E:** pendientes de ejecutar y documentar.
+- **Producción:** no desplegar desde esta tarea. Mantener cambios en `feat/unified-crm-workflow`.
+
+## Próximas correcciones de interfaz
+
+1. Completar inspección por componentes y corregir defectos encontrados.
+2. Revisar la distribución de acciones de cabecera y navegación del CRM en móvil/tablet.
+3. Revisar panel flotante de notificaciones en pantallas pequeñas y con teclado abierto.
+4. Completar la interfaz de expediente, revisión de respuestas, requisitos y entregables con estados responsive.
+5. Ejecutar la matriz visual y registrar capturas/resultado por tamaño antes de aprobar el PR.
