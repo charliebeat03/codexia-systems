@@ -171,3 +171,9 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Revisar RLS de todas las tablas y funciones que consulten rol directamente, además de `private.is_staff/is_admin/is_owner`.
 - Ejecutar build, TypeScript, pruebas unitarias y pruebas E2E de invitación, baja y reactivación en entorno aislado.
 - No hacer merge ni desplegar a producción hasta completar estas verificaciones.
+
+
+### Verificación de la rama
+- Se añadieron pruebas unitarias para los permisos de baja de cuentas: únicamente owner puede retirar roles admin/team; admin puede retirar clientes; owner está protegido.
+- No se ha podido completar una compilación de preview en Vercel: el proveedor devolvió `Deployment rate limited — retry in 24 hours`. Esto es un límite de despliegues, no un diagnóstico de compilación.
+- No hay resultados de GitHub Actions asociados al commit consultado. Build, TypeScript y pruebas siguen pendientes de ejecución.
