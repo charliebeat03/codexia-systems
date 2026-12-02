@@ -7,7 +7,7 @@ create or replace function public.crm_record_quote_payment(
   p_actor_id uuid
 ) returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = public, private, pg_temp
 as $$
 declare
