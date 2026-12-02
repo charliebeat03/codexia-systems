@@ -59,7 +59,9 @@ export function parseDiscoveryForm(source) {
 
     if (line.startsWith('# ')) {
       if (form.title) fail(lineNo, 'Solo puede existir un título principal.')
-      form.title = line.slice(2).trim()
+      const heading = line.slice(2).trim()
+      if (!/^Formulario\\s*:/i.test(heading)) fail(lineNo, 'El título debe tener el formato # Formulario: título.')
+      form.title = heading.replace(/^Formulario\\s*:/i, '').trim()
       if (!form.title) fail(lineNo, 'Escribe el título del formulario.')
       continue
     }
