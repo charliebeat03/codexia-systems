@@ -77,11 +77,23 @@ export default async function handler(req, res) {
     const {data:profile}=await admin.from('profiles').select('id').ilike('email',email).maybeSingle()
     if(profile) return send(res,409,{error:'Ya existe un perfil asociado a ese correo.'})
 
-    const {data:oldInvites,error:oldError}=await admin.from('account_invitations').select('id,status,expires_at').ilike('email',email).in('status',['pending','processing'])
+    const {data:oldInvites,error:oldError}=await admin.from('account_invitations').select('id,status,expires_at,processing_started_at').ilike('email',email).in('status',['pending','processing'])
     if(oldError) return send(res,502,{error:'No se pudieron revisar las invitaciones anteriores.'})
     const now=new Date()
     for(const old of oldInvites||[]){
-      if(old.status==='processing') return send(res,409,{error:'Ya se está procesando una respuesta para este correo. Espera un momento y vuelve a intentarlo.'})
+      if(old.status==='processing') {
+        const started=old.processing_started_at ? new Date(old.processing_started_at).getTime() : 0
+        if(!started || Date.now()-started < 15*60*1000) return send(res,409,{error:'Ya se está procesando una respuesta para este correo. Espera unos minutos y vuelve a intentarlo.'})
+        let acceptedUser=null
+        try { acceptedUser=await findAuthUser(admin,email) } catch { return send(res,503,{error:'No se pudo recuperar una invitación interrumpida. Inténtalo más tarde.'}) }
+        if(acceptedUser?.app_metadata?.invitation_id===old.id) {
+          await admin.from('account_invitations').update({status:'accepted',accepted_user_id:acceptedUser.id,responded_at:now.toISOString()}).eq('id',old.id).eq('status','processing')
+          continue
+        }
+        const {error:staleError}=await admin.from('account_invitations').update({status:'expired',responded_at:now.toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',old.id).eq('status','processing')
+        if(staleError) return send(res,409,{error:'No se pudo cerrar una invitación interrumpida. No se creó una nueva.'})
+        continue
+      }
       const nextStatus=new Date(old.expires_at).getTime()<=now.getTime()?'expired':'revoked'
       const {error}=await admin.from('account_invitations').update({status:nextStatus,responded_at:now.toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',old.id).eq('status','pending')
       if(error) return send(res,409,{error:'No se pudo invalidar una invitación anterior. No se creó una nueva.'})
@@ -120,7 +132,7 @@ export default async function handler(req, res) {
   if(action==='inspect') return send(res,200,{invitation:{displayName:invitation.display_name,email:invitation.email,role:invitation.role,expiresAt:invitation.expires_at}})
   if(!['accept','reject'].includes(action)) return send(res,400,{error:'Acción no válida.'})
 
-  const {data:claimed,error:claimError}=await admin.from('account_invitations').update({status:'processing',token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',invitation.id).eq('status','pending').eq('token_hash',tokenHash).select('id').maybeSingle()
+  const {data:claimed,error:claimError}=await admin.from('account_invitations').update({status:'processing',processing_started_at:new Date().toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',invitation.id).eq('status','pending').eq('token_hash',tokenHash).select('id').maybeSingle()
   if(claimError||!claimed) return send(res,409,{error:'La invitación ya está siendo procesada o fue respondida.'})
   const restore=async()=>{await admin.from('account_invitations').update({status:'pending',token_hash:tokenHash}).eq('id',invitation.id).eq('status','processing')}
   if(action==='reject'){
@@ -134,7 +146,7 @@ export default async function handler(req, res) {
   let existingUser
   try { existingUser=await findAuthUser(admin,invitation.email) } catch { await restore();return send(res,503,{error:'No se pudo comprobar si ya existe una cuenta para este correo.'}) }
   if(existingUser){await restore();return send(res,409,{error:'Ya existe una cuenta con este correo. Contacta con el propietario para recuperar el acceso en lugar de crear otra.'})}
-  const {data:created,error:createError}=await admin.auth.admin.createUser({email:invitation.email,password,email_confirm:true,user_metadata:{full_name:invitation.display_name},app_metadata:{role:invitation.role}})
+  const {data:created,error:createError}=await admin.auth.admin.createUser({email:invitation.email,password,email_confirm:true,user_metadata:{full_name:invitation.display_name},app_metadata:{role:invitation.role,invitation_id:invitation.id}})
   if(createError||!created.user){await restore();return send(res,502,{error:/already|registered|exists/i.test(createError?.message||'')?'Ya existe una cuenta con ese correo. Solicita al propietario que revise el acceso.':'No se pudo crear la cuenta. La invitación sigue disponible para reintentar.'})}
   const {error:profileError}=await admin.from('profiles').upsert({id:created.user.id,email:invitation.email,display_name:invitation.display_name,role:invitation.role},{onConflict:'id'})
   if(profileError){await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'No se pudo preparar el perfil. La operación fue revertida.'})}
