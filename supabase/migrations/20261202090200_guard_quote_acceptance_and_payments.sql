@@ -5,7 +5,7 @@ language plpgsql
 set search_path = public, private, pg_temp
 as $$
 begin
-  if coalesce(auth.role(), '') <> 'service_role' then
+  if coalesce(current_setting('request.jwt.claim.role', true), current_user) <> 'service_role' then
     if new.status = 'accepted' and old.status is distinct from 'accepted' then
       raise exception 'QUOTE_ACCEPTANCE_REQUIRES_CUSTOMER_LINK'
         using errcode = '42501';
