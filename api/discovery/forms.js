@@ -136,7 +136,7 @@ export default async function handler(req, res) {
     const { data: form, error: formError } = await db.from('discovery_forms')
       .select('id,case_id,status,current_version').eq('id', formId).maybeSingle()
     if (formError || !form) return send(res, 404, { error: 'No se encontró el formulario.' })
-    if (form.status === 'revoked' || form.status === 'completed') return send(res, 409, { error: 'Este formulario está cerrado y no puede modificarse.' })
+    if (form.status !== 'draft') return send(res, 409, { error: 'Solo se pueden editar borradores. Para pedir información adicional, crea un formulario complementario y conserva las respuestas anteriores.' })
     const nextVersion = Number(form.current_version) + 1
     const { error: versionError } = await db.from('discovery_form_versions').insert({
       form_id: form.id, version: nextVersion, source_text: body.sourceText, schema: parsed, created_by: actor.id,
@@ -167,7 +167,7 @@ export default async function handler(req, res) {
     const { data: form, error: formError } = await db.from('discovery_forms')
       .select('id,case_id,title,status,current_version').eq('id', formId).maybeSingle()
     if (formError || !form) return send(res, 404, { error: 'No se encontró el formulario.' })
-    if (form.status === 'revoked' || form.status === 'completed') return send(res, 409, { error: 'Este formulario está cerrado.' })
+    if (form.status !== 'draft') return send(res, 409, { error: 'Solo se pueden publicar borradores. Este formulario ya fue publicado o cerrado.' })
     const { data: version, error: versionError } = await db.from('discovery_form_versions')
       .select('id').eq('form_id', form.id).eq('version', form.current_version).maybeSingle()
     if (versionError || !version) return send(res, 409, { error: 'No se encontró la versión actual del formulario.' })
