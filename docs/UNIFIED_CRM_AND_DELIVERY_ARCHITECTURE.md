@@ -218,3 +218,15 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Visibilidad interna/cliente separada por registro.
 - Vista `project_delivery_progress` calcula el progreso ponderado desde requisitos y entregables. No utiliza commits, líneas de código ni volumen de actividad.
 - Al vincular un proyecto al expediente, la migración sincroniza el identificador del proyecto y el cliente asociado.
+
+
+### Gestión persistente de formularios
+- Nuevo endpoint de servidor `api/discovery/forms.js`: lista formularios por expediente, crea borradores con su primera versión y permite cerrar/revocar formularios y sus enlaces.
+- Las versiones se validan nuevamente en servidor con el mismo parser determinista. El cliente no puede enviar un esquema JSON arbitrario.
+- La vista previa del panel ahora permite seleccionar un expediente, guardar el borrador y ver formularios guardados.
+- El endpoint exige sesión válida, rol owner/admin y perfil activo; usa service role solo en servidor.
+- La publicación y envío de enlaces, respuestas públicas, reanudación de borradores y adjuntos todavía no están implementados.
+
+### Compatibilidad con el CRM actual
+- Al convertir una oportunidad existente en proyecto, un trigger vincula ese proyecto al expediente de su solicitud original mediante `crm_opportunities.lead_id`.
+- El vínculo sincroniza cliente y proyecto y registra un evento, evitando crear un segundo expediente.
