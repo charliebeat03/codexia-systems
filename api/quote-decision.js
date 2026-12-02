@@ -23,8 +23,8 @@ async function notify(to,subject,heading,bodyText,customId,htmlOverride){
  }catch{return false}
 }
 async function inviteClientIfNeeded(db,email,name,quoteId){
- const {data:profile}=await db.from('profiles').select('id').eq('role','client').ilike('email',email).maybeSingle()
- if(profile)return {sent:false,alreadyActive:true}
+ const {data:profile}=await db.from('profiles').select('id,role').ilike('email',email).maybeSingle()
+ if(profile)return profile.role==='client'?{sent:false,alreadyActive:true}:{sent:false,error:'El correo ya está asociado a una cuenta interna. El propietario debe revisar el acceso del cliente.'}
  const {data:pending}=await db.from('account_invitations').select('id').eq('status','pending').ilike('email',email).maybeSingle()
  if(pending)return {sent:false,alreadyInvited:true}
  const {data:owner}=await db.from('profiles').select('id').eq('role','owner').order('created_at',{ascending:true}).limit(1).maybeSingle()
