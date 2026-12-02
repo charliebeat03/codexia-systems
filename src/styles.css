@@ -254,3 +254,72 @@
 .english-sections p{color:#aab8cf;line-height:1.75;margin:0}
 .english-footer .footer-column a{display:block}
 @media(max-width:760px){.english-main{padding-top:70px;padding-bottom:75px}.english-sections{grid-template-columns:1fr;gap:12px}.english-sections .service-card{padding:21px}.english-site .header{height:auto;min-height:70px;align-items:flex-start;padding-top:16px;padding-bottom:16px;gap:12px}.english-site .nav{gap:9px;flex-wrap:wrap;justify-content:flex-end;font-size:11px}.english-site .nav a{padding:7px 4px}.english-site .nav .nav-cta{padding:8px 11px}}
+
+
+/* Área privada: compactar cabecera y mantener acciones visibles en móvil. */
+.portal-top {
+  gap: 18px;
+  margin-bottom: 22px;
+}
+.portal-top > div:first-child {
+  min-width: 0;
+}
+.portal-top-actions {
+  min-width: 0;
+  gap: 8px;
+}
+.portal-top-actions > * {
+  min-width: 0;
+}
+@media (max-width: 680px) {
+  .portal-page {
+    padding-top: 20px;
+    padding-bottom: 68px;
+  }
+  .portal-top {
+    gap: 10px;
+    margin-bottom: 18px;
+  }
+  .portal-top .internal-title {
+    margin: 7px 0 8px;
+  }
+  .portal-top .internal-intro {
+    margin-bottom: 0;
+  }
+  .portal-top-actions {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    width: 100%;
+    gap: 8px;
+    align-items: stretch;
+  }
+  .portal-top-actions .role-pill {
+    grid-column: 1 / -1;
+    justify-self: start;
+    width: fit-content;
+    max-width: 100%;
+  }
+  .portal-top-actions .copy-button {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    width: 100%;
+    min-height: 42px;
+    margin: 0;
+    padding: 10px 8px;
+    white-space: normal;
+    text-align: center;
+  }
+}
+@media (max-width: 380px) {
+  .portal-page {
+    padding-top: 16px;
+  }
+  .portal-top-actions {
+    gap: 7px;
+  }
+  .portal-top-actions .copy-button {
+    gap: 6px;
+    font-size: 10px;
+  }
+}
