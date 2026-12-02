@@ -19,7 +19,7 @@ function isVisible(question:DiscoveryQuestion, answers:Record<string,unknown>) {
 function QuestionField({question,value,disabled,onChange}:{question:DiscoveryQuestion;value:unknown;disabled:boolean;onChange:(value:unknown)=>void}) {
   const [other,setOther]=useState(typeof value==='string'&&value.startsWith('Otro:')?value.slice(5).trim():'')
   const [otherSelected,setOtherSelected]=useState(typeof value==='string'&&value.startsWith('Otro:'))
-  const [otherMultiple,setOtherMultiple]=useState('')
+  const [otherMultiple,setOtherMultiple]=useState(Array.isArray(value)?String((value as string[]).find(item=>item.startsWith('Otro:'))||'').slice(5).trim():'')
   if(question.type==='short_text'||question.type==='email'||question.type==='number'||question.type==='date') {
     return <input type={question.type==='short_text'?'text':question.type==='email'?'email':question.type==='number'?'number':'date'} maxLength={question.type==='short_text'?500:undefined} aria-label={question.title} value={String(value??'')} disabled={disabled} onChange={event=>onChange(event.target.value)} />
   }
@@ -30,7 +30,7 @@ function QuestionField({question,value,disabled,onChange}:{question:DiscoveryQue
     const selected=Array.isArray(value)?value as string[]:[]
     return <div className="discovery-choice-list" role="group" aria-label={question.title}>{question.options.map(option=><label key={option}><input type="checkbox" checked={selected.includes(option)} disabled={disabled} onChange={event=>onChange(event.target.checked?[...selected,option]:selected.filter(item=>item!==option))}/>{option}</label>)}{question.allowOther&&<label><input type="checkbox" checked={selected.some(item=>item.startsWith('Otro:'))} disabled={disabled} onChange={event=>onChange(event.target.checked?[...selected,'Otro: '+otherMultiple]:selected.filter(item=>!item.startsWith('Otro:')))}/>Otra opción</label>}{question.allowOther&&selected.some(item=>item.startsWith('Otro:'))&&<input className="discovery-other" placeholder="Escribe tu opción" value={otherMultiple} disabled={disabled} onChange={event=>{setOtherMultiple(event.target.value);onChange([...selected.filter(item=>!item.startsWith('Otro:')),'Otro: '+event.target.value])}}/>}</div>
   }
-  if(question.type==='file') return <p className="discovery-file-note">La carga segura de archivos estará disponible próximamente. Puedes dejar esta pregunta sin responder por ahora.</p>
+  if(question.type==='file') return <p className="discovery-file-note">{question.required?'La carga segura de archivos aún no está habilitada. Este formulario no podrá enviarse hasta que el equipo habilite esa función.':'La carga segura de archivos estará disponible próximamente. Puedes dejar esta pregunta sin responder por ahora.'}</p>
   return null
 }
 
