@@ -166,8 +166,14 @@ for all to authenticated using (private.is_admin()) with check (private.is_admin
 
 alter table public.discovery_form_versions enable row level security;
 drop policy if exists discovery_form_versions_admin_all on public.discovery_form_versions;
-create policy discovery_form_versions_admin_all on public.discovery_form_versions
-for all to authenticated using (private.is_admin()) with check (private.is_admin());
+drop policy if exists discovery_form_versions_admin_read on public.discovery_form_versions;
+drop policy if exists discovery_form_versions_admin_insert on public.discovery_form_versions;
+create policy discovery_form_versions_admin_read on public.discovery_form_versions
+for select to authenticated using (private.is_admin());
+create policy discovery_form_versions_admin_insert on public.discovery_form_versions
+for insert to authenticated with check (private.is_admin());
+revoke update,delete on public.discovery_form_versions from authenticated;
+grant select,insert on public.discovery_form_versions to authenticated;
 
 -- Public form links are token-only and must be handled through server endpoints.
 alter table public.discovery_form_links enable row level security;
