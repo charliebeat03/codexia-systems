@@ -77,32 +77,50 @@ export default async function handler(req, res) {
     if (targetError || !targetData.user) return response(res, 404, { error: 'No se encontró la cuenta.' })
     const target = targetData.user
     const targetRole = target.app_metadata?.role || 'client'
-    if (isProtectedOwnerAccount(target)) return response(res, 403, { error: 'La cuenta propietaria está protegida y no puede eliminarse desde el panel.' })
-    if (!isOwner && targetRole !== 'client' && targetRole !== 'team') {
-      return response(res, 403, { error: 'Los administradores solo pueden eliminar cuentas de clientes o equipo.' })
+    if (isProtectedOwnerAccount(target)) return response(res, 403, { error: 'La cuenta propietaria está protegida.' })
+    if (['admin', 'team'].includes(targetRole) && !isOwner) {
+      return response(res, 403, { error: 'Solo el propietario puede retirar a un administrador o miembro del equipo.' })
     }
-    if (!['client', 'team', 'admin'].includes(targetRole)) return response(res, 403, { error: 'Este tipo de cuenta no puede eliminarse desde el panel.' })
+    if (!['client', 'team', 'admin'].includes(targetRole)) return response(res, 403, { error: 'Este tipo de cuenta no puede desactivarse desde el panel.' })
 
-    const { count: ownedDocumentCount, error: documentCountError } = await admin
-      .from('project_documents')
-      .select('id', { count: 'exact', head: true })
-      .eq('uploaded_by', userId)
-    if (documentCountError) return response(res, 502, { error: 'No se pudo comprobar si la cuenta tiene documentos asociados.' })
-    if ((ownedDocumentCount || 0) > 0) {
-      return response(res, 409, { error: 'Esta cuenta ha subido documentos de proyectos. Reasigna esos documentos antes de eliminarla para no perder la propiedad de los archivos.' })
+    const { data: profile } = await admin.from('profiles').select('is_active').eq('id', userId).maybeSingle()
+    if (profile?.is_active === false) return response(res, 200, { ok: true, message: 'La cuenta ya estaba desactivada.' })
+
+    const { count: activeTaskCount, error: taskError } = await admin
+      .from('crm_tasks').select('id', { count: 'exact', head: true })
+      .eq('assigned_to', userId).in('status', ['pending', 'in_progress'])
+    if (taskError) return response(res, 502, { error: 'No se pudo comprobar las tareas asignadas.' })
+    if ((activeTaskCount || 0) > 0) {
+      return response(res, 409, { error: `Esta persona tiene ${activeTaskCount} tarea(s) pendiente(s). Reasígnalas antes de retirar su acceso para no dejar trabajo sin responsable.` })
     }
 
-    const { error: deleteError } = await admin.auth.admin.deleteUser(userId)
-    if (deleteError) return response(res, 502, { error: 'No se pudo eliminar la cuenta. No se modificaron sus proyectos.' })
-
-    await admin.from('activity_log').insert({
-      actor_id: actor.id,
-      entity_type: 'profile',
-      entity_id: userId,
-      action: 'deleted',
-      summary: `Cuenta eliminada: ${clean(target.email, 160)} (rol ${targetRole})`,
+    const nextMetadata = { ...(target.app_metadata || {}), account_status: 'inactive' }
+    const { error: banError } = await admin.auth.admin.updateUserById(userId, {
+      app_metadata: nextMetadata,
+      ban_duration: '876000h',
     })
-    return response(res, 200, { ok: true, message: 'Cuenta eliminada. Los proyectos asignados se conservaron sin propietario asignado.' })
+    if (banError) return response(res, 502, { error: 'No se pudo bloquear el acceso de la cuenta.' })
+
+    const { error: profileError } = await admin.from('profiles').update({
+      is_active: false, deactivated_at: new Date().toISOString(), deactivated_by: actor.id,
+    }).eq('id', userId)
+    if (profileError) {
+      await admin.auth.admin.updateUserById(userId, { app_metadata: target.app_metadata || {}, ban_duration: 'none' })
+      return response(res, 502, { error: 'No se pudo registrar la baja. Se restauró el acceso de la cuenta.' })
+    }
+
+    const { error: signOutError } = await admin.auth.admin.signOut(userId, 'global')
+    await admin.from('activity_log').insert({
+      actor_id: actor.id, entity_type: 'profile', entity_id: userId,
+      action: 'deactivated',
+      summary: `Acceso retirado: ${clean(target.email, 160)} (rol ${targetRole}). Se conservaron sus registros y autoría.`,
+    })
+    return response(res, 200, {
+      ok: true,
+      message: signOutError
+        ? 'La cuenta fue desactivada y bloqueada. Las sesiones existentes terminarán al renovar el token.'
+        : 'Acceso retirado correctamente. Se conservaron documentos, proyectos, tareas e historial.',
+    })
   }
 
   const userId = clean(body.userId, 64)
