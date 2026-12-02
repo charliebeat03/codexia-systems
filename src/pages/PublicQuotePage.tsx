@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { CheckCircle2, CircleAlert, FileText, LoaderCircle, ShieldCheck } from 'lucide-react'
 import { useSearchParams } from 'react-router-dom'
 import { SiteFooter, SiteHeader } from '../components/SiteShell'
+import './public-quote.css'
 
 type PublicQuote = { quote_number:number; status:string; currency:string; subtotal:number; discount:number; total:number; valid_until:string|null; notes:string|null }
 type Snapshot = { version_number:number; contact:{display_name:string;organization_name:string|null;email:string}; items:{description:string;quantity:number;unit_price:number;line_total:number}[]; notes:string|null; valid_until:string|null; currency:string; subtotal:number; discount:number; total:number }
