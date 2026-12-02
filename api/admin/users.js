@@ -65,7 +65,35 @@ export default async function handler(req, res) {
   }
 
   if (req.method === 'POST') {
-    return response(res, 410, { error: 'El sistema de invitaciones anterior fue desactivado. Usa el flujo de invitación segura.' })
+    if (clean(body.action, 30) !== 'reactivate') {
+      return response(res, 410, { error: 'El sistema de invitaciones anterior fue desactivado. Usa el flujo de invitación segura.' })
+    }
+    if (!isOwner) return response(res, 403, { error: 'Solo el propietario puede reactivar cuentas.' })
+    const userId = clean(body.userId, 64)
+    if (!/^[0-9a-f-]{36}$/i.test(userId) || userId === actor.id) return response(res, 400, { error: 'Usuario no válido.' })
+    const { data: targetData, error: targetError } = await admin.auth.admin.getUserById(userId)
+    if (targetError || !targetData.user) return response(res, 404, { error: 'No se encontró la cuenta. Si fue eliminada anteriormente, será necesario invitarla de nuevo.' })
+    const target = targetData.user
+    const role = target.app_metadata?.role || 'client'
+    if (!allowedRoles.has(role)) return response(res, 403, { error: 'Esta cuenta no puede reactivarse desde el panel.' })
+    const { error: profileError } = await admin.from('profiles').update({
+      is_active: true, deactivated_at: null, deactivated_by: null,
+    }).eq('id', userId)
+    if (profileError) return response(res, 502, { error: 'No se pudo reactivar el perfil.' })
+    const { error: authUpdateError } = await admin.auth.admin.updateUserById(userId, {
+      app_metadata: { ...(target.app_metadata || {}), account_status: 'active' },
+      ban_duration: 'none',
+    })
+    if (authUpdateError) {
+      await admin.from('profiles').update({ is_active: false, deactivated_at: new Date().toISOString(), deactivated_by: actor.id }).eq('id', userId)
+      return response(res, 502, { error: 'No se pudo restaurar el acceso. El perfil permanece desactivado.' })
+    }
+    await admin.auth.admin.signOut(userId, 'global')
+    await admin.from('activity_log').insert({
+      actor_id: actor.id, entity_type: 'profile', entity_id: userId,
+      action: 'reactivated', summary: `Acceso reactivado: ${clean(target.email, 160)} (rol ${role}).`,
+    })
+    return response(res, 200, { ok: true, message: 'Cuenta reactivada. La persona debe iniciar sesión nuevamente.' })
   }
 
   if (req.method === 'DELETE') {
