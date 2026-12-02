@@ -209,3 +209,12 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - La interfaz de vista previa es local y no guarda ni envía formularios.
 - Siguen pendientes los endpoints seguros de formularios, enlaces, respuestas y carga de documentos; la conversión de expediente a proyecto; la auditoría completa de RLS; y build/tests/E2E.
 - Vercel había comunicado límite de despliegues de 24 horas. Esperaremos a que se restablezca antes de pedir un nuevo preview.
+
+
+### Requisitos, entregables y progreso ponderado
+- Preparada una migración adicional para `project_requirements` y `project_deliverables`, ambos vinculados al mismo expediente y al proyecto cuando exista.
+- Requisitos clasificables como funcionales, no funcionales, reglas de negocio o restricciones; con prioridad, criterios de aceptación, responsable y peso.
+- Entregables con estado, responsable, fecha objetivo y referencias opcionales a Issue, Pull Request, Milestone y Release de GitHub.
+- Visibilidad interna/cliente separada por registro.
+- Vista `project_delivery_progress` calcula el progreso ponderado desde requisitos y entregables. No utiliza commits, líneas de código ni volumen de actividad.
+- Al vincular un proyecto al expediente, la migración sincroniza el identificador del proyecto y el cliente asociado.
