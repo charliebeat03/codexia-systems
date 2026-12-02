@@ -1,0 +1,155 @@
+# Evolución integral del CRM y operación de Codexia Systems
+
+**Estado:** arquitectura aprobada para implementación.  
+**Rama de trabajo:** `feat/unified-crm-workflow`.  
+**Producción:** no modificar hasta validar Preview, migraciones y recorridos E2E.
+
+## Objetivo
+
+Unificar la experiencia comercial y operativa alrededor de un expediente único que comienza como solicitud y puede evolucionar a proyecto. El cliente describe su problema en lenguaje cotidiano; Codexia y su propietario convierten esas respuestas en especificaciones técnicas. ChatGPT continúa siendo la herramienta externa de análisis y vibecoding. No se incorporará una IA propia ni se llamarán APIs de modelos desde Codexia.
+
+## Principios de producto
+
+1. El cliente no necesita conocer ni redactar requisitos funcionales/no funcionales, arquitectura, módulos o tecnologías.
+2. La solicitud, descubrimiento, formularios, respuestas, propuesta y proyecto mantienen un mismo expediente e historial.
+3. Aprobar una solicitud significa iniciar descubrimiento, no autorizar el desarrollo.
+4. El cliente responde formularios cuando pueda. No se requiere chat en tiempo real ni presencia simultánea.
+5. ChatGPT ayuda al propietario a convertir respuestas en requisitos, reglas de negocio, módulos, alcance, entregables y planificación. El propietario revisa y decide.
+6. Cada proyecto puede vincularse a un repositorio GitHub propio. GitHub es fuente de verdad del código; Codexia es fuente de verdad comercial y del seguimiento al cliente.
+7. No es obligatorio que el cliente tenga cuenta de GitHub ni acceso al repositorio.
+8. Los documentos producidos por Codexia se mantienen en GitHub. Codexia enlaza a la carpeta de documentación; el acceso debe respetar la privacidad del repositorio.
+9. El cliente puede seguir enviando documentos desde formularios y desde su área privada. Esos archivos se almacenan en Storage privado de Codexia, asociados al expediente/proyecto.
+10. Los pagos se registran manualmente después de confirmar recepción externa. Aceptar una propuesta no significa pagar.
+11. El propietario trabaja solo actualmente. Asignaciones de equipo son opcionales; la arquitectura debe soportar el crecimiento futuro.
+12. Mobile-first, interfaz española. La versión inglesa permanece oculta hasta completar su traducción funcional.
+
+## Flujo comercial y de trabajo
+
+1. **Solicitud recibida:** el visitante describe qué problema quiere resolver, su contexto, objetivos y necesidades en términos no técnicos.
+2. **Evaluación:** propietario/admin revisa, pide aclaraciones o rechaza. Se conservan los motivos e historial.
+3. **Descubrimiento:** el propietario prepara un formulario adaptado usando ChatGPT fuera de Codexia.
+4. **Importación del formulario:** ChatGPT devuelve texto estructurado con un formato estable y explícito. Codexia lo convierte mediante parser determinista, sin IA, en un formulario editable y con vista previa.
+5. **Respuesta del cliente:** formulario seguro con guardado de borrador, reanudación, secciones, tipos de pregunta, obligatorios/opcionales, condiciones y archivos. Las respuestas se vinculan al expediente, con versión, fecha e identidad.
+6. **Análisis técnico externo:** el propietario entrega a ChatGPT las respuestas y solicita requisitos funcionales/no funcionales, reglas de negocio, módulos, flujos, riesgos, dudas, arquitectura y plan. ChatGPT no se integra como servicio en Codexia.
+7. **Aclaraciones:** si faltan datos, se envía un formulario adicional sin perder respuestas anteriores.
+8. **Propuesta:** el propietario define alcance, entregables, precio, moneda, plazos, condiciones y versiones. El cliente acepta/rechaza mediante enlace seguro.
+9. **Proyecto:** aceptar la propuesta vigente crea o transforma el mismo expediente en proyecto activo. No se vuelve a capturar manualmente cliente ni contexto.
+10. **Desarrollo:** el propietario vincula o crea el repositorio GitHub y usa ChatGPT/vibecoding como hoy.
+11. **Seguimiento:** requisitos se relacionan con tareas y entregables. GitHub Issues, PRs, Milestones y Releases aportan señales; no se mide progreso por líneas de código o cantidad de commits. El porcentaje es estimado, ponderado por entregables/requisitos y revisable manualmente.
+12. **Entrega y cierre:** versiones, documentación, observaciones, aceptación de entregables y estado final se muestran al cliente.
+
+## Navegación principal propuesta
+
+- **Solicitudes:** bandeja de entrada, evaluación, formularios, respuestas, descubrimiento y propuestas.
+- **Proyectos:** expediente integral con cliente, requisitos, módulos, tareas/entregables, equipo, repositorio, documentos, pagos, avances y actividad.
+- **Equipo:** miembros, invitaciones, roles, asignaciones y bajas.
+- **Notificaciones:** centro de avisos y acciones pendientes. La campana se ubica en la barra superior, junto a los controles de usuario, con contador discreto y panel responsive que no tape controles importantes.
+
+Contactos y oportunidades pueden permanecer como entidades internas para reportes y compatibilidad, pero no deben ser pasos manuales obligatorios del flujo visible. La solicitud evoluciona conservando relaciones e historial.
+
+## Formato de importación de formularios
+
+Codexia implementará un parser determinista, versionado y validado. La especificación del formato debe documentar título, descripción, secciones, preguntas, tipo, obligatoriedad, opciones, ayuda, condiciones y archivos. Tipos iniciales: respuesta corta/larga, correo, número, fecha, selección única/múltiple, sí/no y archivos opcionales. Debe rechazar estructuras ambiguas con errores legibles y permitir corregir el formulario en un editor visual antes de enviarlo.
+
+Los formularios enviados conservan snapshots inmutables. Editar una plantilla o crear una nueva versión no altera respuestas ya recibidas.
+
+## GitHub y documentos
+
+- Repositorio propio por proyecto, opcional al inicio y vinculable después.
+- Guardar proveedor, repo ID, owner/name, URL, rama principal y fecha de sincronización.
+- Crear repositorio o vincular uno existente desde la ficha de proyecto, sujeto a permisos de GitHub.
+- Enlazar a la carpeta de documentación del proyecto.
+- No conceder acceso al código fuente al cliente automáticamente. Un enlace a un repo privado solo funciona para usuarios autorizados; para compartir documentos puntuales con clientes sin darles acceso al código se requerirá publicación/compartición segura por archivo o carpeta.
+- Archivos aportados por clientes permanecen en Storage privado de Codexia; nunca subirlos automáticamente al repositorio sin revisión explícita.
+
+## Roles y bajas
+
+- `owner`: control total, decisiones comerciales, invitaciones y asignación/cambio de roles administrativos.
+- `admin`: operación comercial y coordinación dentro de límites definidos; no puede crear otro owner ni elevarse a admin.
+- `team`: tareas, requisitos, entregables y proyectos asignados.
+- `client`: sus formularios, respuestas, archivos, propuesta y área privada.
+- Invitación de equipo: aceptar muestra una interfaz de configuración de contraseña en el mismo enlace; la cuenta/perfil se crea al enviar la contraseña válida. No enviar segundo correo.
+- Rechazo: pantalla de confirmación exitosa y sin crear cuenta.
+- El panel muestra estados de invitación y el propietario puede cambiar admin/team.
+- Baja: retirar inmediatamente el acceso y las sesiones, sacar de miembros activos, conservar historial, autoría y documentos. Reasignar tareas/propiedad antes de la baja. No borrar físicamente el usuario por defecto.
+- Los enlaces son de un solo uso, expiran, se invalidan al renovar/revocar y no ejecutan acciones por GET.
+- La creación de cuenta, rol en `app_metadata`, perfil y aceptación deben quedar consistentes y auditables.
+
+## Diagnóstico confirmado de invitaciones
+
+El 1 de diciembre de 2026, Supabase registró tres intentos de inserción fallidos para `ivandavidtrobajo@gmail.com` con SQLSTATE `23505`: el índice parcial `account_invitations_one_pending_email_idx` detectó una fila pendiente anterior. La cuenta Auth previa fue invitada y verificada, y luego eliminada, pero quedó una invitación pendiente. La causa inmediata del conflicto al volver a invitar fue el registro pendiente residual.
+
+El estado Mailjet `bounced` / `policy issue` es un evento distinto: no se debe afirmar entrega cuando el proveedor solo acepta el envío. Hay que distinguir fallo de inserción, aceptación del proveedor, entrega al servidor, bounce, blocked, spam y deferred. Revisar además historial Auth, registros huérfanos y políticas de destinatario.
+
+Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por el propietario antes de esta rama. Se verificó que no quedaban filas de invitación para sus tres direcciones y que no había cuentas Auth/perfiles correspondientes en el momento de la limpieza.
+
+## PR #24: tratamiento
+
+`feat/digital-quote-acceptance` sigue siendo un PR draft abierto y no fusionado. Sus seis migraciones de presupuesto no están en la lista remota de Supabase consultada el 2 de diciembre de 2026. No fusionar ni aplicar esas migraciones automáticamente. Revisar sus endpoints, RPC, pantallas y lógica de invitación contra esta arquitectura; rescatar las piezas seguras y compatibles (propuesta versionada, tokens hash, decisión transaccional, pagos manuales) y refactorizar las que creen cuentas o exijan pasos redundantes. No cerrar el PR hasta decidir cómo se conserva o reemplaza su trabajo.
+
+## Plan de implementación por fases
+
+### Fase 0. Auditoría y seguridad
+- Inventario de rutas, componentes, tablas, RPC, políticas RLS, Storage, endpoints y migraciones.
+- Comparar esquema local/remoto y revisar PR #24 por archivo.
+- Mapear relaciones y estados heredados. No aplicar SQL a producción desde la auditoría.
+- Añadir pruebas de regresión de invitaciones, roles, sesiones y permisos.
+
+### Fase 1. Invitaciones y equipo
+- Interfaz real de aceptación/rechazo; creación de cuenta solo al guardar contraseña.
+- Idempotencia, renovación de invitación, invalidación de token anterior y limpieza de invitaciones huérfanas.
+- Estados de correo y reintento sin duplicar invitaciones.
+- Cambio de rol por propietario.
+- Baja segura con revocación de sesiones y conservación de historial.
+
+### Fase 2. Expediente único y CRM simplificado
+- Evolución de solicitud a expediente/proyecto.
+- Navegación simplificada Solicitudes/Proyectos/Equipo/Notificaciones.
+- Mantener compatibilidad con contactos, oportunidades y presupuestos existentes.
+- No perder datos históricos ni forzar conversiones manuales.
+
+### Fase 3. Descubrimiento y formularios
+- Formato textual estable y documentación para generar formularios con ChatGPT.
+- Parser determinista, validador, editor visual, preview y plantillas.
+- Envío seguro, expiración, revocación, borradores, respuestas y versionado.
+- Adjuntos del cliente en Storage privado.
+
+### Fase 4. Propuestas y transición a proyecto
+- Revisión y adaptación de PR #24.
+- Propuestas versionadas y aceptación/rechazo segura.
+- Proyecto activo ligado al mismo expediente.
+- Pagos externos registrados manualmente, separados de la aceptación.
+
+### Fase 5. Proyectos, GitHub y progreso
+- Vincular/crear repositorios.
+- Carpeta/enlace de documentación.
+- Requisitos, tareas, entregables y responsables opcionales.
+- Sincronización GitHub con permisos mínimos.
+- Progreso ponderado y revisable, sin métricas engañosas.
+
+### Fase 6. Portal, archivos y notificaciones
+- Área privada de cliente y equipo según permisos.
+- Recepción y gestión de archivos del cliente.
+- Centro de notificaciones y campana responsive en barra superior.
+- Correos asíncronos para formularios, respuestas, propuestas, reuniones y entregas.
+
+### Fase 7. Validación y despliegue
+- Pruebas unitarias, integración, RLS multiusuario, E2E y correo real.
+- Migraciones aplicadas primero a entorno de prueba; verificar lista local/remota.
+- Preview de Vercel, revisión móvil/desktop y aprobación antes de producción.
+- Producción solo tras confirmar build, smoke tests, migraciones y rollback.
+
+## Criterios de aceptación global
+
+- Un cliente no técnico puede describir una necesidad sin rellenar campos de ingeniería.
+- El propietario puede usar las respuestas con ChatGPT sin copiar datos entre módulos inconexos.
+- La solicitud conserva su historial al convertirse en proyecto.
+- Un formulario se importa desde texto sin IA en Codexia y es editable antes de enviarse.
+- El cliente puede responder después, guardar borrador y adjuntar archivos.
+- Una propuesta aceptada crea el proyecto sin duplicar cliente ni expediente; pago permanece separado.
+- El proyecto puede tener un repo propio y los documentos del cliente siguen privados.
+- El cliente no necesita GitHub.
+- La baja de un miembro bloquea acceso y sesiones sin borrar historial.
+- Una invitación puede rechazarse o aceptarse, configurar contraseña en el mismo flujo y no volver a fallar por invitaciones viejas.
+- Los correos muestran estado real y los errores son diagnosticables.
+- Todo funciona en móvil y en español antes de reactivar inglés.
