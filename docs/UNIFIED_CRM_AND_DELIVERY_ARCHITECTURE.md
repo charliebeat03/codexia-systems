@@ -177,3 +177,35 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Se añadieron pruebas unitarias para los permisos de baja de cuentas: únicamente owner puede retirar roles admin/team; admin puede retirar clientes; owner está protegido.
 - No se ha podido completar una compilación de preview en Vercel: el proveedor devolvió `Deployment rate limited — retry in 24 hours`. Esto es un límite de despliegues, no un diagnóstico de compilación.
 - No hay resultados de GitHub Actions asociados al commit consultado. Build, TypeScript y pruebas siguen pendientes de ejecución.
+
+
+## Avance adicional: equipo y descubrimiento (2 de diciembre de 2026)
+
+### Administración de usuarios
+- El panel de Usuarios distingue cuentas activas e inactivas.
+- La acción visible pasa a ser "Retirar acceso", no eliminar. Se conserva el perfil y el historial.
+- El propietario puede retirar administradores y miembros del equipo; los administradores solo pueden retirar clientes.
+- Antes de la baja, las tareas abiertas se reasignan al usuario que ejecuta la operación, con confirmación explícita en pantalla.
+- El propietario puede reactivar una cuenta inactiva. La persona deberá iniciar sesión nuevamente.
+- El texto de invitación del panel refleja el nuevo flujo: contraseña en el mismo enlace, sin segundo correo.
+
+### Parser determinista de formularios
+- Añadido `src/lib/discovery-form-parser.js` con tipos de pregunta, secciones, ayuda, opciones, obligatoriedad, opción "Otro" y condiciones sencillas.
+- El parser rechaza texto libre que no siga el formato; no usa IA ni intenta adivinar campos.
+- Añadida una primera vista previa local en el panel para pegar texto generado externamente, validar y revisar secciones/preguntas.
+- Esta vista previa aún no guarda versiones ni envía enlaces.
+
+### Modelo de expediente unificado
+- Nueva migración preparada: `20261202120000_unified_work_cases_and_discovery_forms.sql`.
+- `work_cases` vincula cada solicitud existente a un único expediente, sin duplicar contactos.
+- Trigger de leads mantiene el expediente sincronizado con el estado de la solicitud y la relación de contacto.
+- Tablas para eventos, formularios, snapshots inmutables, enlaces tokenizados, borradores/respuestas y documentos privados.
+- Respuestas enviadas quedan inmutables; cada edición futura de un formulario debe crear una nueva versión.
+- Las tablas de enlace/respuesta/archivos no tienen acceso directo para usuarios anónimos o autenticados; deben pasar por endpoints de servidor.
+
+### Límites y seguridad
+- Ambas migraciones nuevas siguen únicamente en GitHub, en esta rama. No se han aplicado a Supabase.
+- No se ha desplegado nada a Vercel ni a producción.
+- La interfaz de vista previa es local y no guarda ni envía formularios.
+- Siguen pendientes los endpoints seguros de formularios, enlaces, respuestas y carga de documentos; la conversión de expediente a proyecto; la auditoría completa de RLS; y build/tests/E2E.
+- Vercel había comunicado límite de despliegues de 24 horas. Esperaremos a que se restablezca antes de pedir un nuevo preview.
