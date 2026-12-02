@@ -133,7 +133,6 @@ after update of client_id on public.projects
 for each row execute function public.sync_work_case_client_from_project();
 
 create or replace view public.project_delivery_progress
-with (security_invoker = true)
 as
 select
   p.id as project_id,
@@ -165,6 +164,12 @@ left join (
   from public.project_deliverables
   where project_id is not null
 ) items on items.project_id = p.id
+where private.is_staff() or exists (
+  select 1 from public.projects visible
+  where visible.id = p.id
+    and visible.client_id = (select auth.uid())
+    and private.is_active_account()
+)
 group by p.id;
 
 alter table public.project_requirements enable row level security;
