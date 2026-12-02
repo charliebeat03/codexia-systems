@@ -42,7 +42,7 @@ function validateValue(question, value) {
     return Array.isArray(value) && value.every((item) => question.options.includes(item) || (question.allowOther && typeof item === 'string' && item.startsWith('Otro:') && item.slice(5).trim().length > 0)) ? null : invalid
   }
   if (question.type === 'yes_no') return value === 'Sí' || value === 'No' || value === true || value === false ? null : invalid
-  if (question.type === 'file') return Array.isArray(value) && value.length <= 10 ? null : invalid
+  if (question.type === 'file') return Array.isArray(value) && value.length === 0 ? null : 'La carga de archivos se habilitará en el siguiente bloque. No adjuntes archivos por este formulario todavía.'
   return invalid
 }
 
@@ -89,6 +89,7 @@ export default async function handler(req, res) {
     .select('id,status,respondent_name,respondent_email,submitted_at')
     .eq('form_link_id',link.id).maybeSingle()
   if (existingError) return send(res,502,{error:'No se pudo recuperar el borrador del formulario.'})
+  if (form.status === 'completed' && !existing) return send(res,410,{error:'Este formulario ya fue completado.'})
   if (existing?.status === 'submitted' && action !== 'inspect') return send(res,409,{error:'Este formulario ya fue enviado. Las respuestas enviadas no se pueden modificar.'})
 
   if (action === 'inspect') {
@@ -126,7 +127,7 @@ export default async function handler(req, res) {
       if (question.required && isVisible(question,answers,byId) && (answers[question.id] === undefined || answers[question.id] === null || answers[question.id] === '')) {
         return send(res,422,{error:'Completa la pregunta obligatoria: '+question.title})
       }
-      if (question.type === 'multiple_choice' && question.required && isVisible(question,answers,byId) && Array.isArray(answers[question.id]) && answers[question.id].length === 0) {
+      if (['multiple_choice','file'].includes(question.type) && question.required && isVisible(question,answers,byId) && Array.isArray(answers[question.id]) && answers[question.id].length === 0) {
         return send(res,422,{error:'Selecciona al menos una opción en: '+question.title})
       }
     }
@@ -142,13 +143,18 @@ export default async function handler(req, res) {
     if (createError || !created) return send(res,502,{error:'No se pudo crear el borrador. Inténtalo de nuevo.'})
     submission = created
   } else if (body.respondentName) {
-    await db.from('discovery_submissions').update({respondent_name:clean(body.respondentName,120),updated_at:new Date().toISOString()}).eq('id',submission.id)
+    const { error: nameError } = await db.from('discovery_submissions').update({respondent_name:clean(body.respondentName,120),updated_at:new Date().toISOString()}).eq('id',submission.id)
+    if (nameError) return send(res,502,{error:'No se pudo actualizar el nombre del borrador.'})
   }
 
   const answerRows = Object.entries(incoming).map(([question_id,answer]) => ({submission_id:submission.id,question_id,answer,updated_at:new Date().toISOString()}))
   if (answerRows.length) {
     const { error: upsertError } = await db.from('discovery_answers').upsert(answerRows,{onConflict:'submission_id,question_id'})
     if (upsertError) return send(res,502,{error:'No se pudieron guardar todas las respuestas. Puedes volver a intentarlo.'})
+  }
+  if (action === 'save') {
+    const { error: draftUpdateError } = await db.from('discovery_submissions').update({updated_at:new Date().toISOString()}).eq('id',submission.id).eq('status','draft')
+    if (draftUpdateError) return send(res,502,{error:'Las respuestas se guardaron, pero no se pudo actualizar la fecha del borrador.'})
   }
   if (action === 'submit') {
     const submittedAt = new Date().toISOString()
