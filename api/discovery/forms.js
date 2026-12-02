@@ -1,9 +1,40 @@
 import { createClient } from '@supabase/supabase-js'
+import { createHash, randomBytes } from 'node:crypto'
 import { parseDiscoveryForm } from '../../src/lib/discovery-form-parser.js'
 
 const clean = (value, max = 300) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 const send = (res, status, payload) => res.status(status).json(payload)
+
+const escapeHtml = (value) => String(value).replace(/[&<>"']/g, (character) => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[character]))
+
+async function sendMail({ to, subject, html, text, customId }) {
+  if (!process.env.MAILJET_API_KEY || !process.env.MAILJET_SECRET_KEY || !process.env.CONTACT_FROM_EMAIL) {
+    return { ok:false, error:'Mailjet no está configurado.' }
+  }
+  const match = String(process.env.CONTACT_FROM_EMAIL).match(/^\\s*(.*?)\\s*<([^<>]+)>\\s*$/)
+  const from = {
+    Email: match ? match[2].trim() : String(process.env.CONTACT_FROM_EMAIL).trim(),
+    Name: match ? match[1].replace(/^["']|["']$/g, '').trim() : 'Codexia Systems',
+  }
+  const credentials = Buffer.from(process.env.MAILJET_API_KEY + ':' + process.env.MAILJET_SECRET_KEY).toString('base64')
+  try {
+    const response = await fetch('https://api.mailjet.com/v3.1/send', {
+      method:'POST',
+      headers:{ Authorization:'Basic '+credentials, 'Content-Type':'application/json', accept:'application/json' },
+      body:JSON.stringify({ Messages:[{ From:from, To:[{Email:to}], Subject:subject, HTMLPart:html, TextPart:text, CustomID:customId }] }),
+      signal:AbortSignal.timeout(15000),
+    })
+    const result = await response.json().catch(()=>null)
+    const message = result?.Messages?.[0]
+    return {
+      ok:response.ok && message?.Status==='success',
+      messageId:message?.To?.[0]?.MessageID,
+      messageUuid:message?.To?.[0]?.MessageUUID,
+      error:response.ok ? null : 'Mailjet HTTP '+response.status,
+    }
+  } catch { return { ok:false, error:'Error de conexión con Mailjet.' } }
+}
 
 function adminClient() {
   const url = clean(process.env.SUPABASE_URL, 300).replace(/\/$/, '')
@@ -120,6 +151,62 @@ export default async function handler(req, res) {
       metadata: { form_id: form.id, version: nextVersion },
     })
     return send(res, 200, { ok: true, form: updated })
+  }
+
+  if (action === 'publish') {
+    const formId = clean(body.formId, 64)
+    const recipientEmail = clean(body.recipientEmail, 160).toLowerCase()
+    if (!uuid.test(formId) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipientEmail)) {
+      return send(res, 400, { error: 'Formulario o correo destinatario no válido.' })
+    }
+    const { data: form, error: formError } = await db.from('discovery_forms')
+      .select('id,case_id,title,status,current_version').eq('id', formId).maybeSingle()
+    if (formError || !form) return send(res, 404, { error: 'No se encontró el formulario.' })
+    if (form.status === 'revoked' || form.status === 'completed') return send(res, 409, { error: 'Este formulario está cerrado.' })
+    const { data: version, error: versionError } = await db.from('discovery_form_versions')
+      .select('id').eq('form_id', form.id).eq('version', form.current_version).maybeSingle()
+    if (versionError || !version) return send(res, 409, { error: 'No se encontró la versión actual del formulario.' })
+    const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\\/$/, '')
+    if (!/^https:\\/\\//i.test(origin)) return send(res, 503, { error: 'Falta configurar PUBLIC_SITE_URL.' })
+    const rawToken = randomBytes(32).toString('hex')
+    const tokenHash = createHash('sha256').update(rawToken).digest('hex')
+    const days = Math.min(30, Math.max(1, Number(body.expiresInDays) || 14))
+    const expiresAt = new Date(Date.now() + days * 86400000).toISOString()
+    const { data: link, error: linkError } = await db.from('discovery_form_links').insert({
+      form_version_id:version.id, token_hash:tokenHash, recipient_email:recipientEmail,
+      expires_at:expiresAt, created_by:actor.id, email_status:'sending',
+      email_attempted_at:new Date().toISOString(),
+    }).select('id').single()
+    if (linkError || !link) return send(res, 502, { error: 'No se pudo crear el enlace seguro.' })
+    const formUrl = origin + '/formulario?token=' + rawToken
+    const safeName = escapeHtml(form.title)
+    const html = '<div style="font-family:Arial,sans-serif;max-width:600px;margin:auto;color:#17221f"><h2>Formulario de descubrimiento</h2><p>Te compartimos un formulario para conocer mejor tu necesidad y preparar una propuesta adecuada.</p><p><strong>'+safeName+'</strong></p><p><a href="'+formUrl+'" style="display:inline-block;padding:12px 18px;background:#147e6b;color:#fff;text-decoration:none;border-radius:8px">Completar formulario</a></p><p>Podrás guardar tus respuestas y continuar más tarde desde el mismo enlace. El enlace caduca el '+new Date(expiresAt).toLocaleDateString('es')+'.</p><p>Si no esperabas este mensaje, puedes ignorarlo.</p><p>Codexia Systems</p></div>'
+    const text = 'Te compartimos el formulario "'+form.title+'". Completa tus respuestas aquí: '+formUrl+' Puedes guardar y continuar más tarde. El enlace caduca el '+new Date(expiresAt).toLocaleDateString('es')+'.'
+    const mailResult = await sendMail({to:recipientEmail,subject:'Formulario de descubrimiento | Codexia Systems',html,text,customId:'discovery-form:'+link.id})
+    const { error: trackingError } = await db.from('discovery_form_links').update({
+      email_status:mailResult.ok?'accepted_by_mailjet':'failed',
+      email_message_id:mailResult.messageId||null,
+      email_message_uuid:mailResult.messageUuid||null,
+      email_detail:mailResult.error||null,
+    }).eq('id',link.id)
+    await db.from('discovery_forms').update({status:'published',updated_at:new Date().toISOString()}).eq('id',form.id)
+    await db.from('work_case_events').insert({
+      case_id:form.case_id,actor_id:actor.id,event_type:'discovery_form_link_created',
+      summary:'Se creó un enlace de formulario de descubrimiento para '+recipientEmail+'.',
+      metadata:{form_id:form.id,form_version:form.current_version,link_id:link.id,email_status:mailResult.ok?'accepted_by_mailjet':'failed'},
+    })
+    return send(res, mailResult.ok && !trackingError ? 200 : 502, {
+      ok:!trackingError,
+      emailAccepted:mailResult.ok,
+      message:trackingError
+        ? 'El enlace se creó, pero no se pudo guardar el seguimiento del correo.'
+        : mailResult.ok
+          ? 'Mailjet aceptó el envío. Esto no confirma que el mensaje haya llegado a la bandeja del destinatario.'
+          : 'El enlace se creó, pero Mailjet no aceptó el envío. Puedes copiar el enlace y compartirlo manualmente.',
+      url:formUrl,
+      expiresAt,
+      emailError:mailResult.error||null,
+    })
   }
 
   if (action === 'revoke') {
