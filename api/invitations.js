@@ -1,15 +1,17 @@
 import { createClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
 
-const clean = (value, max = 160) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
+const clean = (value, max = 500) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const hash = value => createHash('sha256').update(value).digest('hex')
+const tokenPattern = /^[a-f0-9]{64}$/
 
 function adminClient() {
   const url = clean(process.env.SUPABASE_URL, 300).replace(/\/$/, '')
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
   if (!url || !key) return null
-  return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } })
+  try { return createClient(url, key, { auth: { autoRefreshToken: false, persistSession: false, detectSessionInUrl: false } }) }
+  catch { return null }
 }
 function send(res, status, payload) { return res.status(status).json(payload) }
 function escapeHtml(value) { return String(value).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c])) }
@@ -21,149 +23,123 @@ async function mail({to, subject, html, text, customId}) {
   const credentials = Buffer.from(process.env.MAILJET_API_KEY + ':' + process.env.MAILJET_SECRET_KEY).toString('base64')
   try {
     const response = await fetch('https://api.mailjet.com/v3.1/send', {
-      method: 'POST',
-      headers: { Authorization: 'Basic ' + credentials, 'Content-Type': 'application/json', accept: 'application/json' },
-      body: JSON.stringify({ Messages: [{ From: from, To: [{ Email: to }], Subject: subject, HTMLPart: html, TextPart: text, CustomID: customId }] }),
+      method:'POST', headers:{ Authorization:'Basic '+credentials, 'Content-Type':'application/json', accept:'application/json' },
+      body:JSON.stringify({ Messages:[{ From:from, To:[{Email:to}], Subject:subject, HTMLPart:html, TextPart:text, CustomID:customId }] }),
+      signal:AbortSignal.timeout(15000),
     })
-    if (!response.ok) return { ok:false, error:'Mailjet HTTP '+response.status }
-    const result = await response.json()
-    const message=result?.Messages?.[0]
-    return { ok:message?.Status==='success', messageId:message?.To?.[0]?.MessageID, messageUuid:message?.To?.[0]?.MessageUUID, error:message?.Status==='success'?null:'Mailjet no confirmó el envío' }
+    const result = await response.json().catch(()=>null)
+    const message = result?.Messages?.[0]
+    return { ok:response.ok && message?.Status==='success', messageId:message?.To?.[0]?.MessageID, messageUuid:message?.To?.[0]?.MessageUUID, error:response.ok?null:'Mailjet HTTP '+response.status }
   } catch { return { ok:false, error:'Error de conexión con Mailjet' } }
 }
 
+async function findAuthUser(admin, email) {
+  for (let page=1; page<=20; page++) {
+    const {data,error}=await admin.auth.admin.listUsers({page,perPage:1000})
+    if(error) throw error
+    const users=data?.users||[]
+    const match=users.find(user=>(user.email||'').toLowerCase()===email)
+    if(match) return match
+    if(users.length<1000) return null
+  }
+  throw new Error('No se pudo completar la comprobación de cuentas existentes.')
+}
+
 export default async function handler(req, res) {
-  res.setHeader('Cache-Control', 'no-store')
-  res.setHeader('Vary', 'Authorization')
-  if (req.method !== 'POST') { res.setHeader('Allow', 'POST'); return send(res, 405, { error: 'Método no permitido.' }) }
+  res.setHeader('Cache-Control','no-store')
+  res.setHeader('Vary','Authorization')
+  if(req.method!=='POST'){res.setHeader('Allow','POST');return send(res,405,{error:'Método no permitido.'})}
   let body
-  try { body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}) } catch { return send(res, 400, { error: 'Solicitud no válida.' }) }
-  if (!body || typeof body !== 'object' || Array.isArray(body)) return send(res, 400, { error: 'Solicitud no válida.' })
-  const action = clean(body.action, 20)
-  const admin = adminClient()
-  if (!admin) return send(res, 503, { error: 'El servicio de invitaciones no está configurado.' })
+  try { body=typeof req.body==='string'?JSON.parse(req.body):(req.body||{}) } catch { return send(res,400,{error:'Solicitud no válida.'}) }
+  if(!body || typeof body!=='object' || Array.isArray(body)) return send(res,400,{error:'Solicitud no válida.'})
+  const action=clean(body.action,20)
+  const admin=adminClient()
+  if(!admin) return send(res,503,{error:'El servicio de invitaciones no está configurado.'})
 
-  if (action === 'invite' || action === 'list') {
-    const bearer = String(req.headers?.authorization || '').match(/^Bearer\s+(.+)$/i)?.[1]
-    if (!bearer) return send(res, 401, { error: 'Inicia sesión para administrar invitaciones.' })
-    const { data: auth, error: authError } = await admin.auth.getUser(bearer)
-    if (authError || !auth.user) return send(res, 401, { error: 'La sesión no es válida.' })
-    const actor = auth.user
-    const actorRole = actor.app_metadata?.role
-    if (!['owner','admin'].includes(actorRole)) return send(res, 403, { error: 'No tienes permisos para administrar invitaciones.' })
+  if(['invite','list'].includes(action)){
+    const bearer=String(req.headers?.authorization||'').match(/^Bearer\s+(.+)$/i)?.[1]
+    if(!bearer) return send(res,401,{error:'Inicia sesión para administrar invitaciones.'})
+    const {data:auth,error:authError}=await admin.auth.getUser(bearer)
+    if(authError||!auth.user) return send(res,401,{error:'La sesión no es válida.'})
+    const actor=auth.user, actorRole=actor.app_metadata?.role
+    if(!['owner','admin'].includes(actorRole)) return send(res,403,{error:'No tienes permisos para administrar invitaciones.'})
+    if(action==='list'){
+      const {data,error}=await admin.from('account_invitations').select('id,email,display_name,role,status,created_at,expires_at,responded_at,email_status,email_attempted_at,email_event_at,email_detail').order('created_at',{ascending:false}).limit(100)
+      if(error) return send(res,502,{error:'No se pudieron cargar las invitaciones.'})
+      return send(res,200,{invitations:data||[]})
+    }
+    const email=clean(body.email,160).toLowerCase(), displayName=clean(body.displayName,100), role=clean(body.role,20)
+    if(!emailPattern.test(email)||displayName.length<2||!['client','team','admin'].includes(role)) return send(res,400,{error:'Indica nombre, correo y rol válidos.'})
+    if(role==='admin'&&actorRole!=='owner') return send(res,403,{error:'Solo el propietario puede invitar administradores.'})
+    let existingUser
+    try { existingUser=await findAuthUser(admin,email) } catch { return send(res,503,{error:'No se pudo comprobar si ya existe una cuenta para ese correo.'}) }
+    if(existingUser) return send(res,409,{error:'Ya existe una cuenta de acceso con ese correo. Cambia su rol desde Usuarios o solicita la baja antes de invitarlo nuevamente.'})
+    const {data:profile}=await admin.from('profiles').select('id').ilike('email',email).maybeSingle()
+    if(profile) return send(res,409,{error:'Ya existe un perfil asociado a ese correo.'})
 
-    if (action === 'list') {
-      const { data, error } = await admin.from('account_invitations')
-        .select('id,email,display_name,role,status,created_at,expires_at,responded_at,email_status,email_attempted_at,email_event_at,email_detail')
-        .order('created_at', { ascending: false }).limit(100)
-      if (error) return send(res, 502, { error: 'No se pudieron cargar las invitaciones.' })
-      return send(res, 200, { invitations: data || [] })
+    const {data:oldInvites,error:oldError}=await admin.from('account_invitations').select('id,status,expires_at').ilike('email',email).in('status',['pending','processing'])
+    if(oldError) return send(res,502,{error:'No se pudieron revisar las invitaciones anteriores.'})
+    const now=new Date()
+    for(const old of oldInvites||[]){
+      if(old.status==='processing') return send(res,409,{error:'Ya se está procesando una respuesta para este correo. Espera un momento y vuelve a intentarlo.'})
+      const nextStatus=new Date(old.expires_at).getTime()<=now.getTime()?'expired':'revoked'
+      const {error}=await admin.from('account_invitations').update({status:nextStatus,responded_at:now.toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',old.id).eq('status','pending')
+      if(error) return send(res,409,{error:'No se pudo invalidar una invitación anterior. No se creó una nueva.'})
     }
 
-    const email = clean(body.email, 160).toLowerCase()
-    const displayName = clean(body.displayName, 100)
-    const role = clean(body.role, 20)
-    if (!emailPattern.test(email) || displayName.length < 2 || !['client','team','admin'].includes(role)) return send(res, 400, { error: 'Indica nombre, correo y rol válidos.' })
-    if (role === 'admin' && actorRole !== 'owner') return send(res, 403, { error: 'Solo el propietario puede invitar administradores.' })
-    const { data: existing } = await admin.auth.admin.listUsers({ page: 1, perPage: 1000 })
-    if (existing?.users?.some(user => user.email?.toLowerCase() === email)) return send(res, 409, { error: 'Ya existe una cuenta con ese correo.' })
-    const token = randomBytes(32).toString('hex')
-    const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\/$/, '')
-    if (!/^https:\/\//i.test(origin)) return send(res, 503, { error: 'Falta configurar PUBLIC_SITE_URL.' })
-    const expiresAt = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString()
-    const { data: invitation, error: insertError } = await admin.from('account_invitations').insert({
-      email, display_name: displayName, role, token_hash: hash(token), status: 'pending', created_by: actor.id, expires_at: expiresAt,
-    }).select('id').single()
-    if (insertError || !invitation) return send(res, 409, { error: insertError?.code === '23505' ? 'Ya existe una invitación pendiente para ese correo.' : 'No se pudo registrar la invitación.' })
-
-    const acceptUrl = origin + '/invitacion?token=' + token + '&action=accept'
-    const rejectUrl = origin + '/invitacion?token=' + token + '&action=reject'
-    const name = escapeHtml(displayName)
-    const roleLabel = role === 'admin' ? 'administrador' : role === 'team' ? 'miembro del equipo' : 'cliente'
-    const purpose = role === 'client'
-      ? 'Con tu cuenta podrás consultar tus proyectos, avances y documentos compartidos desde tu espacio privado.'
-      : role === 'team'
-        ? 'Con tu cuenta podrás colaborar en los proyectos y utilizar las herramientas internas que correspondan a tu función.'
-        : 'Con este acceso podrás administrar usuarios, equipo y operaciones internas. Es un rol con permisos elevados.'
-    const html = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Invitación a Codexia Systems</h2><p>Hola ' + name + '.</p><p>Has recibido una invitación para incorporarte a Codexia Systems como <b>' + roleLabel + '</b>.</p><p>' + purpose + '</p><p><b>La cuenta no se creará ni tendrá acceso hasta que aceptes.</b></p><p><a href="' + acceptUrl + '" style="display:inline-block;background:#087b68;color:white;padding:12px 20px;border-radius:8px;text-decoration:none">Aceptar invitación</a></p><p>Si no deseas incorporarte, puedes <a href="' + rejectUrl + '">rechazar la invitación</a>.</p><p>Este enlace caduca en 7 días. Si no solicitaste esta invitación, ignora este correo.</p><p>Codexia Systems</p></div>'
-    const text = 'Hola ' + displayName + '. Te invitaron a Codexia Systems como ' + roleLabel + '. ' + purpose + ' La cuenta solo se crea si aceptas. Aceptar: ' + acceptUrl + '\nRechazar: ' + rejectUrl + '\nEl enlace caduca en 7 días.'
-    const customId = 'account-invitation:' + invitation.id
-    const mailResult = await mail({ to: email, subject: 'Invitación a Codexia Systems', html, text, customId })
-    await admin.from('account_invitations').update({ email_status: mailResult.ok ? 'sent' : 'failed', email_attempted_at: new Date().toISOString(), email_detail: mailResult.error, email_message_id: mailResult.messageId || null, email_message_uuid: mailResult.messageUuid || null, email_custom_id: customId }).eq('id', invitation.id)
-    if (!mailResult.ok) {
-      await admin.from('activity_log').insert({ actor_id: actor.id, entity_type: 'invitation', entity_id: invitation.id, action: 'email_failed', summary: 'Falló el envío de invitación a ' + email })
-      return send(res, 502, { error: 'La invitación quedó registrada, pero el correo falló. Revisa su estado y reintenta desde el panel.' })
-    }
-    await admin.from('activity_log').insert({ actor_id: actor.id, entity_type: 'invitation', entity_id: invitation.id, action: 'invited', summary: 'Invitación enviada a ' + email + ' (' + role + ')' })
-    return send(res, 201, { ok: true, message: 'Invitación enviada. La cuenta solo aparecerá cuando la persona la acepte.' })
+    const token=randomBytes(32).toString('hex'), origin=clean(process.env.PUBLIC_SITE_URL,300).replace(/\/$/,'')
+    if(!/^https:\/\//i.test(origin)) return send(res,503,{error:'Falta configurar PUBLIC_SITE_URL.'})
+    const expiresAt=new Date(Date.now()+7*86400000).toISOString()
+    const {data:invitation,error:insertError}=await admin.from('account_invitations').insert({email,display_name:displayName,role,token_hash:hash(token),status:'pending',created_by:actor.id,expires_at:expiresAt}).select('id').single()
+    if(insertError||!invitation) return send(res,409,{error:insertError?.code==='23505'?'Ya existe una invitación que se está procesando para ese correo.':'No se pudo registrar la invitación.'})
+    const acceptUrl=origin+'/invitacion?token='+token+'&action=accept', rejectUrl=origin+'/invitacion?token='+token+'&action=reject'
+    const roleLabel=role==='admin'?'administrador':role==='team'?'miembro del equipo':'cliente'
+    const purpose=role==='client'?'Podrás consultar tus proyectos, avances y documentos compartidos desde tu espacio privado.':role==='team'?'Podrás colaborar en proyectos y utilizar las herramientas internas que correspondan a tu función.':'Podrás administrar usuarios, equipo y operaciones internas.'
+    const name=escapeHtml(displayName)
+    const html='<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Invitación a Codexia Systems</h2><p>Hola '+name+'.</p><p>Has recibido una invitación para incorporarte como <b>'+roleLabel+'</b>.</p><p>'+purpose+'</p><p>La cuenta se creará únicamente cuando aceptes y configures tu contraseña en esta misma invitación.</p><p><a href="'+acceptUrl+'">Aceptar invitación</a></p><p>Si no deseas incorporarte, puedes <a href="'+rejectUrl+'">rechazar la invitación</a>.</p><p>Este enlace caduca en siete días.</p><p>Codexia Systems</p></div>'
+    const text='Hola '+displayName+'. Te invitaron a Codexia Systems como '+roleLabel+'. '+purpose+' Configura tu contraseña al aceptar: '+acceptUrl+'\nRechazar: '+rejectUrl+'\nEl enlace caduca en siete días.'
+    const customId='account-invitation:'+invitation.id
+    const result=await mail({to:email,subject:'Invitación a Codexia Systems',html,text,customId})
+    const {error:trackingError}=await admin.from('account_invitations').update({email_status:result.ok?'sent':'failed',email_attempted_at:new Date().toISOString(),email_detail:result.error,email_message_id:result.messageId||null,email_message_uuid:result.messageUuid||null,email_custom_id:customId}).eq('id',invitation.id)
+    if(trackingError) return send(res,502,{error:'La invitación fue creada, pero no se pudo guardar el seguimiento del correo. Revisa el registro antes de reenviar.'})
+    if(!result.ok) return send(res,502,{error:'La invitación quedó registrada, pero Mailjet no aceptó el envío. Revisa el motivo antes de reintentar.'})
+    await admin.from('activity_log').insert({actor_id:actor.id,entity_type:'invitation',entity_id:invitation.id,action:'invited',summary:'Invitación enviada a '+email+' ('+role+').'})
+    return send(res,201,{ok:true,message:'Invitación enviada. La cuenta se creará cuando la persona acepte y configure su contraseña.'})
   }
 
-  if (action !== 'accept' && action !== 'reject') return send(res, 400, { error: 'Acción no válida.' })
-  const token = clean(body.token, 100)
-  if (!/^[a-f0-9]{64}$/.test(token)) return send(res, 400, { error: 'El enlace de invitación no es válido.' })
-  const { data: invitation, error: lookupError } = await admin.from('account_invitations').select('*').eq('token_hash', hash(token)).eq('status','pending').maybeSingle()
-  if (lookupError || !invitation) return send(res, 404, { error: 'La invitación ya fue utilizada, cancelada o no existe.' })
-  if (new Date(invitation.expires_at).getTime() <= Date.now()) {
-    await admin.from('account_invitations').update({ status: 'expired', responded_at: new Date().toISOString() }).eq('id', invitation.id)
-    return send(res, 410, { error: 'La invitación ha caducado. Solicita una nueva al equipo.' })
+  const token=clean(body.token,100)
+  if(!tokenPattern.test(token)) return send(res,400,{error:'El enlace de invitación no es válido.'})
+  const tokenHash=hash(token)
+  const {data:invitation,error:lookupError}=await admin.from('account_invitations').select('id,email,display_name,role,status,expires_at,created_by').eq('token_hash',tokenHash).maybeSingle()
+  if(lookupError||!invitation) return send(res,404,{error:'La invitación no existe o el enlace ya fue utilizado.'})
+  if(invitation.status!=='pending') return send(res,409,{error:'Esta invitación ya fue respondida, revocada o está siendo procesada.'})
+  if(new Date(invitation.expires_at).getTime()<=Date.now()){
+    await admin.from('account_invitations').update({status:'expired',responded_at:new Date().toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',invitation.id).eq('status','pending')
+    return send(res,410,{error:'La invitación ha caducado. Solicita una nueva al equipo.'})
   }
+  if(action==='inspect') return send(res,200,{invitation:{displayName:invitation.display_name,email:invitation.email,role:invitation.role,expiresAt:invitation.expires_at}})
+  if(!['accept','reject'].includes(action)) return send(res,400,{error:'Acción no válida.'})
 
-  const claimedTokenHash = invitation.token_hash
-  const { data: claimed, error: claimError } = await admin.from('account_invitations').update({ status: 'processing', token_hash: hash(randomBytes(32).toString('hex')) }).eq('id', invitation.id).eq('status', 'pending').select('id').maybeSingle()
-  if (claimError || !claimed) return send(res, 409, { error: 'Esta invitación ya está siendo procesada o fue respondida.' })
-  const restorePending = async () => { await admin.from('account_invitations').update({ status: 'pending', token_hash: claimedTokenHash }).eq('id', invitation.id).eq('status', 'processing') }
-
-  if (action === 'reject') {
-    const { error } = await admin.from('account_invitations').update({ status: 'rejected', responded_at: new Date().toISOString() }).eq('id', invitation.id).eq('status','processing')
-    if (error) { await restorePending(); return send(res, 502, { error: 'No se pudo registrar el rechazo.' }) }
-    await admin.from('activity_log').insert({ actor_id: invitation.created_by, entity_type: 'invitation', entity_id: invitation.id, action: 'rejected', summary: 'La invitación de ' + invitation.email + ' fue rechazada.' })
-    return send(res, 200, { ok: true, message: 'Has rechazado la invitación. No se creó ninguna cuenta.' })
+  const {data:claimed,error:claimError}=await admin.from('account_invitations').update({status:'processing',token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',invitation.id).eq('status','pending').eq('token_hash',tokenHash).select('id').maybeSingle()
+  if(claimError||!claimed) return send(res,409,{error:'La invitación ya está siendo procesada o fue respondida.'})
+  const restore=async()=>{await admin.from('account_invitations').update({status:'pending',token_hash:tokenHash}).eq('id',invitation.id).eq('status','processing')}
+  if(action==='reject'){
+    const {error}=await admin.from('account_invitations').update({status:'rejected',responded_at:new Date().toISOString()}).eq('id',invitation.id).eq('status','processing')
+    if(error){await restore();return send(res,502,{error:'No se pudo registrar el rechazo.'})}
+    await admin.from('activity_log').insert({actor_id:invitation.created_by,entity_type:'invitation',entity_id:invitation.id,action:'rejected',summary:'La invitación de '+invitation.email+' fue rechazada.'})
+    return send(res,200,{ok:true,decision:'rejected',message:'Invitación rechazada correctamente. Ya puedes cerrar esta pestaña.'})
   }
-
-  const temporaryPassword = randomBytes(48).toString('base64url') + 'aA1!'
-  const { data: created, error: createError } = await admin.auth.admin.createUser({
-    email: invitation.email, password: temporaryPassword, email_confirm: true,
-    user_metadata: { full_name: invitation.display_name },
-    app_metadata: { role: invitation.role },
-  })
-  if (createError || !created.user) { await restorePending(); return send(res, 502, { error: /already|registered|exists/i.test(createError?.message || '') ? 'Ya existe una cuenta con ese correo. Contacta con el equipo.' : 'No se pudo crear la cuenta.' }) }
-
-  const { error: profileError } = await admin.from('profiles').upsert({
-    id: created.user.id, email: invitation.email, display_name: invitation.display_name, role: invitation.role,
-  }, { onConflict: 'id' })
-  if (profileError) {
-    await admin.auth.admin.deleteUser(created.user.id)
-    await restorePending()
-    return send(res, 502, { error: 'No se pudo preparar el perfil. Inténtalo de nuevo.' })
-  }
-
-  const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\/$/, '')
-  const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
-    type: 'recovery', email: invitation.email, options: { redirectTo: origin + '/acceso?recuperar=1' },
-  })
-  const setupLink = linkData?.properties?.action_link
-  if (linkError || !setupLink) {
-    await admin.auth.admin.deleteUser(created.user.id)
-    await restorePending()
-    return send(res, 502, { error: 'La cuenta no pudo terminar de configurarse. Inténtalo de nuevo.' })
-  }
-  const setupHtml = '<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Tu cuenta está preparada</h2><p>Hola ' + escapeHtml(invitation.display_name) + '.</p><p>Tu invitación fue aceptada y tu cuenta ya está preparada. Tu usuario es tu correo electrónico:</p><p><b>' + escapeHtml(invitation.email) + '</b></p><p>Para crear tu contraseña personal, abre este enlace seguro de un solo uso:</p><p><a href="' + setupLink + '">Crear mi contraseña y activar el acceso</a></p><p>No compartas este enlace. Después podrás cambiar tu contraseña desde tu cuenta y recuperar el acceso mediante tu correo.</p><p>Codexia Systems</p></div>'
-  const setupText = 'Hola ' + invitation.display_name + '. Tu usuario es ' + invitation.email + '. Crea tu contraseña desde este enlace seguro de un solo uso: ' + setupLink + '. No compartas el enlace.'
-  const sent = await mail({ to: invitation.email, subject: 'Tu acceso a Codexia Systems', html: setupHtml, text: setupText })
-  if (!sent.ok) {
-    await admin.auth.admin.deleteUser(created.user.id)
-    await restorePending()
-    return send(res, 502, { error: 'No se pudo enviar el correo de activación. La cuenta fue revertida; contacta con quien te invitó.' })
-  }
-
-  const { error: updateError } = await admin.from('account_invitations').update({
-    status: 'accepted', accepted_user_id: created.user.id, responded_at: new Date().toISOString(), token_hash: hash(randomBytes(32).toString('hex')),
-  }).eq('id', invitation.id).eq('status','processing')
-  if (updateError) {
-    await admin.auth.admin.deleteUser(created.user.id)
-    await restorePending()
-    return send(res, 502, { error: 'No se pudo cerrar el registro de invitación. La cuenta fue revertida.' })
-  }
-  await admin.from('activity_log').insert({ actor_id: invitation.created_by, entity_type: 'invitation', entity_id: invitation.id, action: 'accepted', summary: invitation.email + ' aceptó la invitación.' })
-  return send(res, 200, { ok: true, message: 'Invitación aceptada. Revisa tu correo para crear tu contraseña y acceder.' })
+  const password=String(body.password||'')
+  if(password.length<10||password.length>128){await restore();return send(res,400,{error:'La contraseña debe tener entre 10 y 128 caracteres.'})}
+  let existingUser
+  try { existingUser=await findAuthUser(admin,invitation.email) } catch { await restore();return send(res,503,{error:'No se pudo comprobar si ya existe una cuenta para este correo.'}) }
+  if(existingUser){await restore();return send(res,409,{error:'Ya existe una cuenta con este correo. Contacta con el propietario para recuperar el acceso en lugar de crear otra.'})}
+  const {data:created,error:createError}=await admin.auth.admin.createUser({email:invitation.email,password,email_confirm:true,user_metadata:{full_name:invitation.display_name},app_metadata:{role:invitation.role}})
+  if(createError||!created.user){await restore();return send(res,502,{error:/already|registered|exists/i.test(createError?.message||'')?'Ya existe una cuenta con ese correo. Solicita al propietario que revise el acceso.':'No se pudo crear la cuenta. La invitación sigue disponible para reintentar.'})}
+  const {error:profileError}=await admin.from('profiles').upsert({id:created.user.id,email:invitation.email,display_name:invitation.display_name,role:invitation.role},{onConflict:'id'})
+  if(profileError){await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'No se pudo preparar el perfil. La operación fue revertida.'})}
+  const {error:finishError}=await admin.from('account_invitations').update({status:'accepted',accepted_user_id:created.user.id,responded_at:new Date().toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',invitation.id).eq('status','processing')
+  if(finishError){await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'No se pudo finalizar la invitación. La cuenta fue revertida y puedes intentarlo de nuevo.'})}
+  await admin.from('activity_log').insert({actor_id:invitation.created_by,entity_type:'invitation',entity_id:invitation.id,action:'accepted',summary:invitation.email+' aceptó la invitación y configuró su contraseña.'})
+  return send(res,200,{ok:true,email:invitation.email,message:'Invitación aceptada. Tu cuenta está activa; te estamos llevando a tu espacio privado.'})
 }
