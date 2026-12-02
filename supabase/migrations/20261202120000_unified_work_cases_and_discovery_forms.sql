@@ -161,8 +161,17 @@ for all to authenticated using (private.is_staff()) with check (private.is_staff
 
 alter table public.discovery_forms enable row level security;
 drop policy if exists discovery_forms_admin_all on public.discovery_forms;
-create policy discovery_forms_admin_all on public.discovery_forms
-for all to authenticated using (private.is_admin()) with check (private.is_admin());
+drop policy if exists discovery_forms_admin_read on public.discovery_forms;
+drop policy if exists discovery_forms_admin_insert on public.discovery_forms;
+drop policy if exists discovery_forms_admin_update on public.discovery_forms;
+create policy discovery_forms_admin_read on public.discovery_forms
+for select to authenticated using (private.is_admin());
+create policy discovery_forms_admin_insert on public.discovery_forms
+for insert to authenticated with check (private.is_admin());
+create policy discovery_forms_admin_update on public.discovery_forms
+for update to authenticated using (private.is_admin()) with check (private.is_admin());
+revoke delete on public.discovery_forms from authenticated;
+grant select,insert,update on public.discovery_forms to authenticated;
 
 alter table public.discovery_form_versions enable row level security;
 drop policy if exists discovery_form_versions_admin_all on public.discovery_form_versions;
@@ -188,3 +197,43 @@ grant select,insert,update,delete on public.work_cases,public.work_case_events,p
 comment on table public.work_cases is 'Unified expediente from initial enquiry through discovery, proposal and project delivery.';
 comment on table public.discovery_form_versions is 'Immutable snapshots of parsed discovery forms; edits create a new version.';
 comment on table public.discovery_form_links is 'Single-use/expiring token records. Never expose raw tokens or grant direct client table access.';
+
+
+-- Once a response is submitted, neither the submission nor its answers can be altered.
+create or replace function public.prevent_submitted_discovery_mutation()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  submission_status text;
+begin
+  if tg_table_name = 'discovery_submissions' then
+    if old.status = 'submitted' then
+      raise exception 'Submitted discovery responses are immutable';
+    end if;
+    return case when tg_op = 'DELETE' then old else new end;
+  end if;
+
+  select s.status into submission_status
+  from public.discovery_submissions s
+  where s.id = case when tg_op = 'DELETE' then old.submission_id else new.submission_id end;
+  if submission_status = 'submitted' then
+    raise exception 'Answers belonging to a submitted response are immutable';
+  end if;
+  return case when tg_op = 'DELETE' then old else new end;
+end;
+$function$;
+
+drop trigger if exists discovery_submission_immutable on public.discovery_submissions;
+create trigger discovery_submission_immutable
+before update or delete on public.discovery_submissions
+for each row execute function public.prevent_submitted_discovery_mutation();
+
+drop trigger if exists discovery_answers_immutable on public.discovery_answers;
+create trigger discovery_answers_immutable
+before insert or update or delete on public.discovery_answers
+for each row execute function public.prevent_submitted_discovery_mutation();
+
+comment on table public.discovery_submissions is 'Draft responses can be resumed; submitted responses and their answers are immutable.';
