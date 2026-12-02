@@ -156,7 +156,7 @@ export default async function handler(req, res) {
   if (action === 'publish') {
     const formId = clean(body.formId, 64)
     const recipientEmail = clean(body.recipientEmail, 160).toLowerCase()
-    if (!uuid.test(formId) || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(recipientEmail)) {
+    if (!uuid.test(formId) || !recipientEmail.includes('@') || !recipientEmail.slice(recipientEmail.indexOf('@') + 1).includes('.')) {
       return send(res, 400, { error: 'Formulario o correo destinatario no válido.' })
     }
     const { data: form, error: formError } = await db.from('discovery_forms')
@@ -166,8 +166,13 @@ export default async function handler(req, res) {
     const { data: version, error: versionError } = await db.from('discovery_form_versions')
       .select('id').eq('form_id', form.id).eq('version', form.current_version).maybeSingle()
     if (versionError || !version) return send(res, 409, { error: 'No se encontró la versión actual del formulario.' })
-    const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\\/$/, '')
-    if (!/^https:\\/\\//i.test(origin)) return send(res, 503, { error: 'Falta configurar PUBLIC_SITE_URL.' })
+    const originValue = clean(process.env.PUBLIC_SITE_URL, 300)
+    let origin
+    try {
+      const parsedOrigin = new URL(originValue)
+      if (parsedOrigin.protocol !== 'https:') return send(res, 503, { error: 'PUBLIC_SITE_URL debe usar HTTPS.' })
+      origin = parsedOrigin.origin
+    } catch { return send(res, 503, { error: 'Falta configurar PUBLIC_SITE_URL.' }) }
     const rawToken = randomBytes(32).toString('hex')
     const tokenHash = createHash('sha256').update(rawToken).digest('hex')
     const days = Math.min(30, Math.max(1, Number(body.expiresInDays) || 14))
