@@ -33,7 +33,7 @@ function validateValue(question, value) {
   if (question.type === 'short_text' || question.type === 'long_text') return typeof value === 'string' && value.length <= (question.type === 'short_text' ? 500 : 10000) ? null : invalid
   if (question.type === 'email') return typeof value === 'string' && value.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? null : invalid
   if (question.type === 'number') return (typeof value === 'number' && Number.isFinite(value)) || (typeof value === 'string' && value.trim() !== '' && Number.isFinite(Number(value))) ? null : invalid
-  if (question.type === 'date') return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) ? null : invalid
+  if (question.type === 'date') return typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value + 'T00:00:00.000Z').toISOString().slice(0,10) === value ? null : invalid
   if (question.type === 'single_choice') {
     const allowed = question.options.includes(value) || (question.allowOther && typeof value === 'string' && value.startsWith('Otro:') && value.slice(5).trim().length > 0)
     return allowed ? null : invalid
