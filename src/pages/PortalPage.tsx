@@ -89,7 +89,7 @@ export default function PortalPage() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudieron cargar los datos del portal.')
     } finally { setBusy(false) }
-  },[user,staff,session])
+  },[user,staff,session,discoveryCaseId])
 
   useEffect(()=>{ if (user && configured) void load() },[user,configured,load])
   useEffect(()=>{ if (tab==='discovery' && discoveryCaseId && session) void loadDiscoveryForms(discoveryCaseId) },[tab,discoveryCaseId,session])
