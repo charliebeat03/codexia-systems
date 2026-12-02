@@ -5,7 +5,7 @@ create or replace function public.crm_reject_public_quote(
   p_reason text default null
 ) returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = public, private, pg_temp
 as $$
 declare
