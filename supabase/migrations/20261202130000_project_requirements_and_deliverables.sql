@@ -1,4 +1,45 @@
 -- Project scope and delivery tracking stay attached to the same work case.
+
+-- Legacy CRM opportunities already carry lead_id. When they produce a project,
+-- attach that project to the lead's existing work case instead of creating a second record.
+create or replace function public.sync_work_case_from_opportunity()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $function$
+declare
+  linked_case_id uuid;
+  should_link boolean := false;
+begin
+  if tg_op = 'INSERT' then
+    should_link := new.project_id is not null;
+  else
+    should_link := new.project_id is not null and old.project_id is distinct from new.project_id;
+  end if;
+  if should_link and new.lead_id is not null then
+    update public.work_cases
+    set project_id = new.project_id,
+        client_id = (select p.client_id from public.projects p where p.id = new.project_id),
+        status = 'active',
+        updated_at = now()
+    where lead_id = new.lead_id
+      and (project_id is null or project_id = new.project_id)
+    returning id into linked_case_id;
+    if linked_case_id is not null then
+      insert into public.work_case_events(case_id,actor_id,event_type,summary,metadata)
+      values(linked_case_id,new.created_by,'project_linked','El expediente quedó vinculado a un proyecto.',jsonb_build_object('project_id',new.project_id,'opportunity_id',new.id));
+    end if;
+  end if;
+  return new;
+end;
+$function$;
+
+drop trigger if exists crm_opportunity_sync_work_case on public.crm_opportunities;
+create trigger crm_opportunity_sync_work_case
+after insert or update on public.crm_opportunities
+for each row execute function public.sync_work_case_from_opportunity();
+
 create table if not exists public.project_requirements (
   id uuid primary key default gen_random_uuid(),
   case_id uuid not null references public.work_cases(id) on delete restrict,
