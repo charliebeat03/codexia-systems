@@ -3,7 +3,7 @@ import { createClient } from '@supabase/supabase-js'
 
 const clean=(v,n=1200)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n)
 const hash=v=>createHash('sha256').update(v).digest('hex')
-const escapeHtml=v=>String(v).replace(/[&<>\"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','\"':'&quot;',\"'\":'&#39;'}[c]))
+const escapeHtml=v=>String(v).replace(/[&<>"']/g,c=>c==='&'?'&amp;':c==='<'?'&lt;':c==='>'?'&gt;':c==='"'?'&quot;':'&#39;')
 function client(){
  const url=clean(process.env.SUPABASE_URL,300).replace(/\/$/,'')
  const key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY
