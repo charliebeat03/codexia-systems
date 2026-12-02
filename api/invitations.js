@@ -137,6 +137,19 @@ export default async function handler(req, res) {
     return send(res, 502, { error: 'No se pudo preparar el perfil. Inténtalo de nuevo.' })
   }
 
+  if (invitation.role === 'client') {
+    const { data: matchingContacts } = await admin.from('crm_contacts').select('id').ilike('email', invitation.email)
+    const contactIds = (matchingContacts || []).map(row => row.id)
+    if (contactIds.length) {
+      const { data: acceptedQuotes } = await admin.from('crm_quotes').select('id').in('contact_id', contactIds).eq('status', 'accepted')
+      const quoteIds = (acceptedQuotes || []).map(row => row.id)
+      if (quoteIds.length) {
+        const { error: projectLinkError } = await admin.from('projects').update({ client_id: created.user.id }).in('quote_id', quoteIds).is('client_id', null)
+        if (projectLinkError) console.error('[invitations] Client account created but accepted quote projects could not be linked:', projectLinkError.code || 'unknown')
+      }
+    }
+  }
+
   const origin = clean(process.env.PUBLIC_SITE_URL, 300).replace(/\/$/, '')
   const { data: linkData, error: linkError } = await admin.auth.admin.generateLink({
     type: 'recovery', email: invitation.email, options: { redirectTo: origin + '/acceso?recuperar=1' },
