@@ -54,7 +54,7 @@ export default async function handler(req,res) {
     if(!items?.length)return response(res,422,{error:'El presupuesto no tiene partidas.'})
     if(quote.valid_until&&new Date(quote.valid_until+'T23:59:59Z')<new Date())return response(res,422,{error:'La vigencia del presupuesto ya terminó.'})
 
-    const versionNumber=Number(quote.current_version||1)
+    const versionNumber=quote.status==='sent'?Number(quote.current_version||1)+1:Number(quote.current_version||1)
     const snapshot={quote_number:quote.quote_number,version_number:versionNumber,created_at:new Date().toISOString(),valid_until:quote.valid_until,currency:quote.currency,subtotal:quote.subtotal,discount:quote.discount,total:quote.total,notes:quote.notes,scope:quote.notes,contact:{display_name:contact.display_name,organization_name:contact.organization_name,email:contact.email},items:items.map(({description,quantity,unit_price,line_total})=>({description,quantity,unit_price,line_total}))}
     const {data:version,error:vError}=await db.from('crm_quote_versions').insert({quote_id:quote.id,version_number:versionNumber,snapshot,created_by:auth.user.id}).select('id').single()
     if(vError)return response(res,500,{error:'No se pudo guardar la versión inmutable del presupuesto: '+vError.message})
@@ -69,7 +69,7 @@ export default async function handler(req,res) {
     const sent=await mail({to:contact.email,subject:'Tu presupuesto #'+quote.quote_number+' · Codexia Systems',html,text:'Hola '+contact.display_name+'. Revisa tu presupuesto #'+quote.quote_number+' por '+quote.total+' '+quote.currency+': '+url+' (vence '+expiresAt.slice(0,10)+').',customId:'quote:'+quote.id+':v'+versionNumber})
     if(!sent.ok){await db.from('crm_quote_access_tokens').update({revoked_at:new Date().toISOString()}).eq('id',link.id);return response(res,502,{error:'No se pudo enviar el presupuesto. No se activó el enlace. '+(sent.error||'')})}
     await db.from('crm_quote_access_tokens').update({revoked_at:new Date().toISOString()}).eq('quote_id',quote.id).neq('id',link.id).is('used_at',null)
-    const {error:updateError}=await db.from('crm_quotes').update({status:'sent',current_version:versionNumber+1,sent_at:new Date().toISOString()}).eq('id',quote.id).in('status',['draft','sent'])
+    const {error:updateError}=await db.from('crm_quotes').update({status:'sent',current_version:versionNumber,sent_at:new Date().toISOString()}).eq('id',quote.id).in('status',['draft','sent'])
     if(updateError)return response(res,500,{error:'El correo salió, pero no se pudo actualizar el estado. Revisa el presupuesto antes de reenviar.'})
     await db.from('activity_log').insert({actor_id:auth.user.id,entity_type:'quote',entity_id:quote.id,action:'quote_sent_to_customer',summary:'Presupuesto #'+quote.quote_number+' versión '+versionNumber+' enviado a '+contact.email+'.'})
     return response(res,200,{ok:true,message:'Presupuesto enviado. El cliente recibió un enlace privado para revisar y responder.'})
@@ -86,7 +86,7 @@ export default async function handler(req,res) {
       db.from('crm_quote_versions').select('id,version_number,snapshot').eq('id',link.version_id).maybeSingle()
     ])
     if(qError||vError||!quote||!version)return response(res,404,{error:'No se encontró la propuesta.'})
-    if(quote.status!=='sent'||version.version_number!==quote.current_version-1)return response(res,409,{error:'Esta propuesta fue sustituida o ya recibió una respuesta.'})
+    if(quote.status!=='sent'||version.version_number!==quote.current_version)return response(res,409,{error:'Esta propuesta fue sustituida o ya recibió una respuesta.'})
     return response(res,200,{quote,version:version.snapshot,expiresAt:link.expires_at})
   }
   res.setHeader('Allow','GET, POST')
