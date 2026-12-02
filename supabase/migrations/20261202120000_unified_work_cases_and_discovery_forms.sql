@@ -245,3 +245,11 @@ before insert or update or delete on public.discovery_answers
 for each row execute function public.prevent_submitted_discovery_mutation();
 
 comment on table public.discovery_submissions is 'Draft responses can be resumed; submitted responses and their answers are immutable.';
+
+-- Mail delivery telemetry is separate from actual recipient delivery.
+alter table public.discovery_form_links
+  add column if not exists email_status text not null default 'not_attempted',
+  add column if not exists email_attempted_at timestamptz,
+  add column if not exists email_message_id text,
+  add column if not exists email_message_uuid text,
+  add column if not exists email_detail text;
