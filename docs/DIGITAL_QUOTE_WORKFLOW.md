@@ -33,6 +33,7 @@
   - `20261202090000_digital_quote_acceptance.sql`
   - `20261202090100_digital_quote_rejection.sql`
   - `20261202090200_guard_quote_acceptance_and_payments.sql`
+  - `20261202090300_atomic_quote_payment_recording.sql`
 - No aplicar las migraciones manualmente en producción hasta revisar el diff y confirmar el estado de migraciones remotas.
 - Los endpoints nuevos son `POST /api/quote` (envío por personal autorizado), `GET /api/quote?token=...` (consulta pública), `POST /api/quote-decision` (decisión pública) y `POST /api/crm/quote-payment` (registro interno de pago confirmado).
 
