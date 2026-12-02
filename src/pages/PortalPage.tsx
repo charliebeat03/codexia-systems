@@ -8,7 +8,7 @@ import type { TableRow } from '../lib/database.types'
 
 type Lead = Omit<TableRow<'leads'>, 'status'> & { status: 'new'|'reviewing'|'proposal'|'won'|'closed'|'rejected' }
 type Project = Omit<TableRow<'projects'>, 'status'> & { status: 'planning'|'active'|'paused'|'completed'|'archived' }
-type Profile = Pick<TableRow<'profiles'>, 'id'|'email'|'display_name'|'role'>
+type Profile = { id:string; email:string; display_name:string; role:string; is_active:boolean; deactivated_at:string|null }
 type Invitation = { id:string; email:string; display_name:string; role:'client'|'team'|'admin'; status:'pending'|'accepted'|'rejected'|'expired'|'revoked'; created_at:string; expires_at:string; responded_at:string|null; email_status:string; email_attempted_at:string|null; email_event_at:string|null; email_detail:string|null }
 type Update = Omit<TableRow<'project_updates'>, 'visibility'> & { visibility: 'internal'|'client' }
 type DocumentRow = Omit<TableRow<'project_documents'>, 'visibility'> & { visibility: 'internal'|'client' }
@@ -38,6 +38,7 @@ export default function PortalPage() {
   const [fileVisibility,setFileVisibility] = useState<'client'|'internal'>('client')
   const [inviteForm,setInviteForm] = useState({displayName:'',email:'',role:'client' as 'client'|'team'|'admin'})
   const [inviteBusy,setInviteBusy] = useState(false)
+  const [showInactiveUsers,setShowInactiveUsers] = useState(false)
   const [passwordForm,setPasswordForm] = useState({password:'',confirmation:''})
 
   const load = useCallback(async () => {
@@ -48,7 +49,7 @@ export default function PortalPage() {
       const [projectResult, leadResult, profileResult] = await Promise.all([
         projectQuery,
         staff ? supabase.from('leads').select('*').order('created_at',{ascending:false}).limit(100) : Promise.resolve({data:[],error:null} as any),
-        staff ? supabase.from('profiles').select('id,email,display_name,role').order('display_name') : Promise.resolve({data:[],error:null} as any),
+        staff ? (supabase as any).from('profiles').select('id,email,display_name,role,is_active,deactivated_at').order('display_name') : Promise.resolve({data:[],error:null} as any),
       ])
       if (projectResult.error) throw projectResult.error
       if (leadResult.error) throw leadResult.error
@@ -218,20 +219,37 @@ export default function PortalPage() {
   }
 
   async function deleteUser(profile:Profile) {
-    if (!session || !admin || profile.id===user?.id || profile.role==='owner') return
-    if (role!=='owner' && profile.role!=='client' && profile.role!=='team') return
-    const confirmed = window.confirm('¿Eliminar definitivamente la cuenta de ' + (profile.display_name || profile.email) + '? Sus proyectos se conservarán, pero quedarán sin cliente asignado. Un token de sesión ya emitido podría seguir vigente hasta expirar. Esta acción no se puede deshacer.')
+    if (!session || !admin || profile.id===user?.id || profile.role==='owner' || profile.is_active===false) return
+    if (role!=='owner' && profile.role!=='client') return
+    const confirmed = window.confirm(
+      '¿Retirar el acceso de ' + (profile.display_name || profile.email) + '? La cuenta quedará bloqueada, pero se conservarán sus documentos, proyectos e historial. Si tiene tareas pendientes o en curso, se reasignarán a tu cuenta. Esta acción puede revertirse desde Usuarios inactivos.'
+    )
     if (!confirmed) return
     setInviteBusy(true);setError('');setFeedback('')
     try {
-      const response = await fetch('/api/admin/users',{method:'DELETE',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({userId:profile.id})})
+      const response = await fetch('/api/admin/users',{method:'DELETE',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({userId:profile.id,reassignTasks:true})})
       const result = await response.json()
-      if (!response.ok) throw new Error(result.error || 'No se pudo eliminar la cuenta.')
-      setFeedback(result.message || 'Cuenta eliminada.')
+      if (!response.ok) throw new Error(result.error || 'No se pudo retirar el acceso.')
+      setFeedback(result.message || 'Acceso retirado. El historial se conservó.')
       await load()
-    } catch(err) { setError(err instanceof Error?err.message:'No se pudo eliminar la cuenta.') }
+    } catch(err) { setError(err instanceof Error?err.message:'No se pudo retirar el acceso.') }
     finally { setInviteBusy(false) }
   }
+
+  async function reactivateUser(profile:Profile) {
+    if (!session || role!=='owner' || profile.is_active!==false || profile.role==='owner') return
+    if (!window.confirm('¿Reactivar el acceso de ' + (profile.display_name || profile.email) + '? La persona deberá iniciar sesión nuevamente.')) return
+    setInviteBusy(true);setError('');setFeedback('')
+    try {
+      const response = await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+session.access_token},body:JSON.stringify({action:'reactivate',userId:profile.id})})
+      const result = await response.json()
+      if (!response.ok) throw new Error(result.error || 'No se pudo reactivar la cuenta.')
+      setFeedback(result.message || 'Cuenta reactivada.')
+      await load()
+    } catch(err) { setError(err instanceof Error?err.message:'No se pudo reactivar la cuenta.') }
+    finally { setInviteBusy(false) }
+  }
+
   async function changeUserRole(profile:Profile,nextRole:'client'|'team'|'admin') {
     if (!session || !admin) return
     setError('');setFeedback('')
@@ -264,7 +282,7 @@ export default function PortalPage() {
     </section>}
     {staff&&tab==='leads'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">CRM / ENTRADAS</div><h2>Consultas recibidas</h2></div><button className="copy-button" onClick={()=>void load()}><RefreshCw size={15}/> Actualizar</button></div>{leads.length===0?<div className="portal-empty"><Users size={25}/><strong>No hay consultas registradas.</strong></div>:<div className="portal-leads">{leads.map(lead=><article className="portal-lead-card" key={lead.id}><div className="portal-lead-top"><div><strong>{lead.name}</strong><a href={`mailto:${lead.email}`}>{lead.email}</a></div><small>{dateLabel(lead.created_at)}</small></div><div className="portal-lead-tags"><span>{lead.service}</span>{lead.budget&&<span>{lead.budget}</span>}{lead.organization&&<span>{lead.organization}</span>}</div><p>{lead.details}</p>{lead.features&&<p><strong>Necesidades:</strong> {lead.features}</p>}<div className="portal-lead-bottom"><span>{lead.timing||'Sin plazo indicado'}</span><select aria-label={`Estado de consulta de ${lead.name}`} value={lead.status} disabled={!admin} onChange={e=>void updateLeadStatus(lead,e.target.value as Lead['status'])}>{leadStatuses.map(status=><option key={status.value} value={status.value}>{status.label}</option>)}</select></div></article>)}</div>}</section>}
     {staff&&tab==='updates'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">HISTORIAL</div><h2>Actividad reciente</h2></div></div>{updates.length?updates.map(update=><article className="portal-update-card" key={update.id}><div><strong>{update.title}</strong><small>{projects.find(project=>project.id===update.project_id)?.name||'Proyecto'} · {dateLabel(update.created_at)}</small></div><p>{update.body}</p></article>):<div className="portal-empty"><Activity size={25}/><strong>Sin actualizaciones todavía.</strong></div>}</section>}
-    {staff&&admin&&tab==='users'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">ACCESOS / EQUIPO Y CLIENTES</div><h2>Administrar usuarios</h2></div></div><form className="portal-editor" onSubmit={inviteUser}><h4>Invitar una cuenta</h4><div className="form-row"><label>Nombre *<input required minLength={2} maxLength={100} value={inviteForm.displayName} onChange={e=>setInviteForm(old=>({...old,displayName:e.target.value}))}/></label><label>Correo electrónico *<input required type="email" maxLength={160} value={inviteForm.email} onChange={e=>setInviteForm(old=>({...old,email:e.target.value}))}/></label></div><label>Rol inicial<select value={inviteForm.role} onChange={e=>setInviteForm(old=>({...old,role:e.target.value as 'client'|'team'|'admin'}))}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}</select></label><button className="button button-primary" disabled={inviteBusy}><Send size={15}/>{inviteBusy?'Enviando invitación…':'Enviar invitación'}</button><p className="portal-muted">La invitación no crea una cuenta todavía. La persona recibirá enlaces separados para aceptar o rechazar. Si acepta, recibirá un segundo correo para crear su contraseña.</p></form><div className="portal-user-list">{profiles.map(profile=><article className="portal-user-row" key={profile.id}><div><strong>{profile.display_name||'Usuario sin nombre'}</strong><small>{profile.email || profile.id}</small></div><div className="portal-top-actions"><select aria-label={`Rol de ${profile.display_name||profile.id}`} value={profile.role} disabled={profile.id===user?.id || profile.role==='owner' || (profile.role==='admin' && role!=='owner')} onChange={e=>void changeUserRole(profile,e.target.value as 'client'|'team'|'admin')}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}{profile.role==='owner'&&<option value="owner">Propietario</option>}</select>{profile.id!==user?.id && profile.role!=='owner' && (role==='owner' || profile.role==='client' || profile.role==='team') && <button type="button" className="copy-button" disabled={inviteBusy} onClick={()=>void deleteUser(profile)}><Trash2 size={14}/> Eliminar</button>}</div></article>)}</div><div className="portal-user-list"><h4>Invitaciones enviadas</h4>{invitations.some(invitation=>invitation.status==='rejected')&&<div className="portal-alert" role="status"><CircleAlert size={17}/>Una o más personas han rechazado una invitación. Revisa el estado en esta lista.</div>}{invitations.length===0?<p className="portal-muted">Todavía no hay invitaciones registradas.</p>:invitations.map(invitation=><article className="portal-user-row" key={invitation.id}><div><strong>{invitation.display_name} · {invitation.email}</strong><small>{invitation.role==='admin'?'Administrador':invitation.role==='team'?'Equipo':'Cliente'} · Enviada {dateLabel(invitation.created_at)}{invitation.status==='pending'?' · Caduca '+dateLabel(invitation.expires_at):invitation.responded_at?' · Respondida '+dateLabel(invitation.responded_at):''}</small></div><span className={'role-pill'}>{invitation.status==='pending'?'Pendiente':invitation.status==='accepted'?'Aceptada':invitation.status==='rejected'?'Rechazada':invitation.status==='expired'?'Caducada':'Revocada'}</span></article>)}</div></section>}
+    {staff&&admin&&tab==='users'&&<section className="portal-section"><div className="portal-section-heading"><div><div className="section-kicker">ACCESOS / EQUIPO Y CLIENTES</div><h2>Administrar usuarios</h2></div></div><form className="portal-editor" onSubmit={inviteUser}><h4>Invitar una cuenta</h4><div className="form-row"><label>Nombre *<input required minLength={2} maxLength={100} value={inviteForm.displayName} onChange={e=>setInviteForm(old=>({...old,displayName:e.target.value}))}/></label><label>Correo electrónico *<input required type="email" maxLength={160} value={inviteForm.email} onChange={e=>setInviteForm(old=>({...old,email:e.target.value}))}/></label></div><label>Rol inicial<select value={inviteForm.role} onChange={e=>setInviteForm(old=>({...old,role:e.target.value as 'client'|'team'|'admin'}))}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}</select></label><button className="button button-primary" disabled={inviteBusy}><Send size={15}/>{inviteBusy?'Enviando invitación…':'Enviar invitación'}</button><p className="portal-muted">La invitación no crea una cuenta todavía. La persona recibirá un enlace para aceptar o rechazar. Si acepta, configurará y confirmará su contraseña en ese mismo enlace.</p></form><div className="portal-user-list"><div className="portal-section-heading"><h4>{showInactiveUsers?'Usuarios inactivos':'Usuarios activos'}</h4><button type="button" className="copy-button" onClick={()=>setShowInactiveUsers(value=>!value)}>{showInactiveUsers?'Ver activos':'Ver inactivos'}</button></div>{profiles.filter(profile=>profile.is_active!==false!==showInactiveUsers).length===0?<p className="portal-muted">{showInactiveUsers?'No hay usuarios inactivos.':'No hay usuarios activos.'}</p>:profiles.filter(profile=>(profile.is_active!==false)===!showInactiveUsers).map(profile=><article className="portal-user-row" key={profile.id}><div><strong>{profile.display_name||'Usuario sin nombre'}</strong><small>{profile.email || profile.id} · {profile.role==='owner'?'Propietario':profile.role==='admin'?'Administrador':profile.role==='team'?'Equipo':'Cliente'}{profile.is_active===false?' · Acceso retirado':''}</small></div><div className="portal-top-actions">{profile.is_active!==false?<><select aria-label={`Rol de ${profile.display_name||profile.id}`} value={profile.role} disabled={profile.id===user?.id || profile.role==='owner' || (profile.role==='admin' && role!=='owner')} onChange={e=>void changeUserRole(profile,e.target.value as 'client'|'team'|'admin')}><option value="client">Cliente</option><option value="team">Equipo</option>{role==='owner'&&<option value="admin">Administrador</option>}{profile.role==='owner'&&<option value="owner">Propietario</option>}</select>{profile.id!==user?.id && profile.role!=='owner' && (role==='owner' || profile.role==='client') && <button type="button" className="copy-button" disabled={inviteBusy} onClick={()=>void deleteUser(profile)}><ShieldCheck size={14}/> Retirar acceso</button>}</>:role==='owner'&&<button type="button" className="copy-button" disabled={inviteBusy} onClick={()=>void reactivateUser(profile)}><RefreshCw size={14}/> Reactivar</button>}</div></article>)}</div><div className="portal-user-list"><h4>Invitaciones enviadas</h4>{invitations.some(invitation=>invitation.status==='rejected')&&<div className="portal-alert" role="status"><CircleAlert size={17}/>Una o más personas han rechazado una invitación. Revisa el estado en esta lista.</div>}{invitations.length===0?<p className="portal-muted">Todavía no hay invitaciones registradas.</p>:invitations.map(invitation=><article className="portal-user-row" key={invitation.id}><div><strong>{invitation.display_name} · {invitation.email}</strong><small>{invitation.role==='admin'?'Administrador':invitation.role==='team'?'Equipo':'Cliente'} · Enviada {dateLabel(invitation.created_at)}{invitation.status==='pending'?' · Caduca '+dateLabel(invitation.expires_at):invitation.responded_at?' · Respondida '+dateLabel(invitation.responded_at):''}</small></div><span className={'role-pill'}>{invitation.status==='pending'?'Pendiente':invitation.status==='accepted'?'Aceptada':invitation.status==='rejected'?'Rechazada':invitation.status==='expired'?'Caducada':'Revocada'}</span></article>)}</div></section>}
     <div className="portal-bottom-note"><ShieldCheck size={16}/> El acceso a consultas, proyectos y documentos se controla mediante políticas de seguridad en la base de datos. <Link to="/privacidad">Privacidad</Link></div>
   </main><SiteFooter/></>
 }
