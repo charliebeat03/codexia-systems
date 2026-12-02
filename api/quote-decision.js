@@ -1,4 +1,4 @@
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 const clean=(v,n=1200)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n)
@@ -8,7 +8,7 @@ function client(){
  const key=process.env.SUPABASE_SECRET_KEY||process.env.SUPABASE_SERVICE_ROLE_KEY
  return url&&key?createClient(url,key,{auth:{autoRefreshToken:false,persistSession:false,detectSessionInUrl:false}}):null
 }
-async function notify(to,subject,heading,bodyText,customId){
+async function notify(to,subject,heading,bodyText,customId,htmlOverride){
  if(!process.env.MAILJET_API_KEY||!process.env.MAILJET_SECRET_KEY||!process.env.CONTACT_FROM_EMAIL)return false
  const sender=clean(process.env.CONTACT_FROM_EMAIL,240)
  const match=sender.match(/^\s*(.*?)\s*<([^<>]+)>\s*$/)
@@ -16,7 +16,7 @@ async function notify(to,subject,heading,bodyText,customId){
  const auth=Buffer.from(process.env.MAILJET_API_KEY+':'+process.env.MAILJET_SECRET_KEY).toString('base64')
  const html='<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#243247;line-height:1.7"><h2>'+heading+'</h2><p>'+bodyText+'</p><p>Codexia Systems · Transformamos Procesos en Soluciones.</p></div>'
  try{
-  const r=await fetch('https://api.mailjet.com/v3.1/send',{method:'POST',headers:{Authorization:'Basic '+auth,'Content-Type':'application/json'},body:JSON.stringify({Messages:[{From:from,To:[{Email:to}],Subject:subject,HTMLPart:html,TextPart:bodyText,CustomID:customId}]}),signal:AbortSignal.timeout(12000)})
+  const r=await fetch('https://api.mailjet.com/v3.1/send',{method:'POST',headers:{Authorization:'Basic '+auth,'Content-Type':'application/json'},body:JSON.stringify({Messages:[{From:from,To:[{Email:to}],Subject:subject,HTMLPart:htmlOverride||html,TextPart:bodyText,CustomID:customId}]}),signal:AbortSignal.timeout(12000)})
   const data=await r.json().catch(()=>null)
   return r.ok&&data?.Messages?.[0]?.Status==='success'
  }catch{return false}
@@ -37,12 +37,12 @@ async function inviteClientIfNeeded(db,email,name,quoteId){
  const accept=origin+'/invitacion?token='+token+'&action=accept'
  const reject=origin+'/invitacion?token='+token+'&action=reject'
  const html='<div style="font-family:Arial,sans-serif;max-width:620px;margin:auto;color:#17221f;line-height:1.6"><h2>Activa tu espacio de cliente · Codexia Systems</h2><p>Hola '+name.replace(/[&<>"]/g,'')+'.</p><p>Tu propuesta fue aceptada y ya hemos creado el proyecto. Para consultar avances y documentos, activa tu cuenta de cliente desde este enlace seguro:</p><p><a href="'+accept+'">Activar mi cuenta</a></p><p>Si no deseas crear el acceso, puedes <a href="'+reject+'">rechazar la invitación</a>. El enlace caduca en siete días.</p><p>Codexia Systems</p></div>'
- const sent=await notify(email,'Activa tu espacio de cliente · Codexia Systems','Tu proyecto ya está en marcha','Tu propuesta fue aceptada. Activa tu espacio privado para consultar avances y documentos: '+accept,'client-activation:'+invite.id)
+ const sent=await notify(email,'Activa tu espacio de cliente · Codexia Systems','Tu proyecto ya está en marcha','Tu propuesta fue aceptada. Activa tu espacio privado para consultar avances y documentos: '+accept,'client-activation:'+invite.id,html)
  if(!sent){await db.from('account_invitations').delete().eq('id',invite.id);return {sent:false,error:'No se pudo enviar el enlace de activación.'}}
  await db.from('activity_log').insert({actor_id:owner.id,entity_type:'invitation',entity_id:invite.id,action:'client_invited_after_quote_acceptance',summary:'Invitación de cliente generada tras aceptar el presupuesto #'+quoteId+'.'})
  return {sent:true}
 }
-function requireToken(){return require('node:crypto').randomBytes(32).toString('hex')}
+function requireToken(){return randomBytes(32).toString('hex')}
 export default async function handler(req,res){
  res.setHeader('Cache-Control','no-store')
  if(req.method!=='POST'){res.setHeader('Allow','POST');return res.status(405).json({error:'Método no permitido.'})}
