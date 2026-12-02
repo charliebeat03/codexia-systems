@@ -13,6 +13,12 @@ export function canModifyUserRole(actorRole, targetRole) {
   return actorRole === 'owner' || targetRole !== 'admin'
 }
 
+export function canDeactivateUser(actorRole, targetRole) {
+  if (targetRole === 'owner') return false
+  if (targetRole === 'admin' || targetRole === 'team') return actorRole === 'owner'
+  return actorRole === 'owner' || actorRole === 'admin'
+}
+
 function getAdminClient() {
   const url = clean(process.env.SUPABASE_URL, 300).replace(/\/$/, '')
   const key = process.env.SUPABASE_SECRET_KEY || process.env.SUPABASE_SERVICE_ROLE_KEY
@@ -105,9 +111,8 @@ export default async function handler(req, res) {
     if (targetError || !targetData.user) return response(res, 404, { error: 'No se encontró la cuenta.' })
     const target = targetData.user
     const targetRole = target.app_metadata?.role || 'client'
-    if (isProtectedOwnerAccount(target)) return response(res, 403, { error: 'La cuenta propietaria está protegida.' })
-    if (['admin', 'team'].includes(targetRole) && !isOwner) {
-      return response(res, 403, { error: 'Solo el propietario puede retirar a un administrador o miembro del equipo.' })
+    if (!canDeactivateUser(actorRole, targetRole)) {
+      return response(res, 403, { error: targetRole === 'owner' ? 'La cuenta propietaria está protegida.' : 'Solo el propietario puede retirar a un administrador o miembro del equipo.' })
     }
     if (!['client', 'team', 'admin'].includes(targetRole)) return response(res, 403, { error: 'Este tipo de cuenta no puede desactivarse desde el panel.' })
 
