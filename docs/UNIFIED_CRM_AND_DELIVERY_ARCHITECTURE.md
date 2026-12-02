@@ -153,3 +153,21 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Una invitación puede rechazarse o aceptarse, configurar contraseña en el mismo flujo y no volver a fallar por invitaciones viejas.
 - Los correos muestran estado real y los errores son diagnosticables.
 - Todo funciona en móvil y en español antes de reactivar inglés.
+
+
+## Estado de implementación (2 de diciembre de 2026)
+
+### Completado en la rama de trabajo
+- Flujo de invitación por enlace con inspección sin decisión automática, creación de contraseña en el mismo enlace y rechazo explícito.
+- Seguimiento de envío de Mailjet compatible con las columnas existentes de `account_invitations`.
+- Recuperación de invitaciones en estado `processing` abandonadas: tras 15 minutos se comprueba si Auth creó la cuenta asociándola mediante `app_metadata.invitation_id`; si existe se recupera el perfil y se finaliza la invitación; si no existe se expira la invitación interrumpida.
+- Endpoint de baja convertido en desactivación lógica: protege owner, bloquea el acceso, intenta cerrar sesiones, marca `profiles.is_active=false`, conserva filas e historial y bloquea la baja si quedan tareas activas asignadas.
+- Endpoint POST de reactivación reservado al owner.
+- Migración preparada para `profiles.is_active`, metadatos de baja, `account_invitations.processing_started_at` y funciones RLS que exigen un perfil activo.
+
+### Pendiente antes de probar o desplegar
+- La migración `20261202090000_safe_team_deactivation_and_invitation_recovery.sql` está en esta rama y **no se ha aplicado a Supabase**.
+- La UI de Usuarios debe cambiar el texto/confirmación de “eliminar” a “retirar acceso”, mostrar la cantidad de tareas activas y ofrecer reactivación al owner.
+- Revisar RLS de todas las tablas y funciones que consulten rol directamente, además de `private.is_staff/is_admin/is_owner`.
+- Ejecutar build, TypeScript, pruebas unitarias y pruebas E2E de invitación, baja y reactivación en entorno aislado.
+- No hacer merge ni desplegar a producción hasta completar estas verificaciones.
