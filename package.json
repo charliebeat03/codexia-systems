@@ -8,8 +8,8 @@
     "build": "tsc -b && vite build && node scripts/prerender-seo.mjs",
     "preview": "vite preview",
     "test": "node --test",
-    "check:api": "node --check api/contact.js && node --check api/health.js && node --check api/admin/users.js && node --check api/invitations.js && node --check api/discovery/forms.js && node --check api/admin/projects.js && node --check api/crm/reply.js && node --check api/crm/quote-decision.js && node --check api/crm/lead-decision.js && node --check api/mailjet/events.js",
-    "verify": "node --check scripts/prerender-seo.mjs && node --check src/lib/discovery-form-parser.js && node --check api/contact.js && node --check api/health.js && node --check api/admin/users.js && node --check api/invitations.js && node --check api/discovery/forms.js && node --check api/admin/projects.js && node --check api/crm/reply.js && node --check api/crm/quote-decision.js && node --check api/crm/lead-decision.js && node --check api/mailjet/events.js && node --test"
+    "check:api": "node --check api/contact.js && node --check api/health.js && node --check api/admin/users.js && node --check api/invitations.js && node --check api/discovery/forms.js && node --check api/discovery/respond.js && node --check api/admin/projects.js && node --check api/crm/reply.js && node --check api/crm/quote-decision.js && node --check api/crm/lead-decision.js && node --check api/mailjet/events.js",
+    "verify": "node --check scripts/prerender-seo.mjs && node --check src/lib/discovery-form-parser.js && node --check api/contact.js && node --check api/health.js && node --check api/admin/users.js && node --check api/invitations.js && node --check api/discovery/forms.js && node --check api/discovery/respond.js && node --check api/admin/projects.js && node --check api/crm/reply.js && node --check api/crm/quote-decision.js && node --check api/crm/lead-decision.js && node --check api/mailjet/events.js && node --test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "4.3.4",
