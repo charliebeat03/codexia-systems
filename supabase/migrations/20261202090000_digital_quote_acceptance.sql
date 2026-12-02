@@ -96,7 +96,7 @@ create or replace function public.crm_accept_public_quote(
   p_approver_email text
 ) returns jsonb
 language plpgsql
-security definer
+security invoker
 set search_path = public, private, pg_temp
 as $$
 declare
