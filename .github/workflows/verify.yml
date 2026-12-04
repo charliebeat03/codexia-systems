@@ -2,7 +2,7 @@ name: Verify application
 
 on:
   pull_request:
-    branches: [main]
+    branches: [main, feat/unified-crm-workflow]
   push:
     branches: [main, feat/digital-quote-acceptance, feat/unified-crm-workflow]
 
