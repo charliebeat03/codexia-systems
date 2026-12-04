@@ -47,7 +47,8 @@ async function findAuthUser(admin, email) {
 
 
 async function linkAcceptedProjects(admin, email, userId) {
-  const { data: contacts, error: contactsError } = await admin.from('crm_contacts').select('id').ilike('email', email)
+  const emailPattern = String(email).replace(/[\\%_]/g, character => '\\' + character)
+  const { data: contacts, error: contactsError } = await admin.from('crm_contacts').select('id').ilike('email', emailPattern)
   if (contactsError) return { quoteIds: [], error: contactsError }
   const contactIds = (contacts || []).map(item => item.id)
   if (!contactIds.length) return { quoteIds: [], error: null }
