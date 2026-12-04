@@ -58,5 +58,6 @@ as $function$
     and coalesce((auth.jwt() -> 'app_metadata' ->> 'role') in ('owner','admin','team'), false);
 $function$;
 
-revoke all on function private.is_active_account() from public;
-grant execute on function private.is_active_account() to authenticated, service_role;
+revoke all on function private.is_active_account() from public, anon;
+revoke all on function private.is_admin(), private.is_owner(), private.is_staff() from public, anon;
+grant execute on function private.is_active_account(), private.is_admin(), private.is_owner(), private.is_staff() to authenticated, service_role;

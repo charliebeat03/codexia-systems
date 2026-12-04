@@ -19,3 +19,5 @@ drop trigger if exists crm_quotes_revoke_links_on_close on public.crm_quotes;
 create trigger crm_quotes_revoke_links_on_close
 after update of status on public.crm_quotes
 for each row execute function private.revoke_quote_links_when_closed();
+
+revoke all on function private.revoke_quote_links_when_closed() from public, anon, authenticated;
