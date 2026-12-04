@@ -14,9 +14,10 @@
 3. El correo contiene enlaces de aceptación y rechazo.
 4. Al abrir el enlace, la interfaz consulta el estado sin ejecutar una decisión por GET.
 5. Al aceptar, la persona configura y confirma su contraseña en esa misma pantalla.
-6. El servidor reclama la invitación atómicamente, comprueba que no exista ya una cuenta, crea Auth con el password elegido y rol en `app_metadata`, crea/sincroniza el perfil y marca la invitación como aceptada.
-7. El navegador inicia sesión con esas credenciales y redirige al área privada `/panel`.
-8. No se envía un segundo correo de configuración de contraseña.
+6. El servidor reclama la invitación atómicamente, comprueba que no exista ya una cuenta, crea Auth con el password elegido y rol en `app_metadata`, crea/sincroniza el perfil y, si es cliente, vincula los proyectos aceptados que todavía no tienen propietario.
+7. La invitación se marca como aceptada solo después de completar los pasos anteriores.
+8. El navegador inicia sesión con esas credenciales y redirige al área privada `/panel`.
+9. No se envía un segundo correo de configuración de contraseña.
 
 ## Rechazo
 - La persona confirma el rechazo desde la pantalla abierta por el enlace.
@@ -29,6 +30,9 @@
 - Una invitación pendiente previa se invalida como `revoked` y su token se sustituye por un hash aleatorio no utilizable.
 - Una invitación expirada pasa a `expired`.
 - Si otra operación está en `processing`, se evita emitir otra invitación hasta resolverla.
+- Si una aceptación queda interrumpida después de crear Auth, la recuperación comprueba el `invitation_id` en `app_metadata`, repara el perfil y vuelve a intentar la vinculación de proyectos antes de cerrar la invitación.
+- La vinculación de proyectos aceptados es idempotente: solo asigna proyectos sin `client_id`.
+- Si falla el cierre final de la invitación, se revierten los vínculos provisionales, el perfil y el usuario Auth antes de restaurar la invitación. Si la compensación también falla, se solicita revisión manual y no se recomienda reenviar el correo.
 - El índice único parcial `account_invitations_one_pending_email_idx` garantiza que no haya dos invitaciones pendientes/procesándose para el mismo correo.
 - Si ya existe una cuenta Auth, se impide crear otra invitación y se orienta a cambiar rol o recuperar acceso.
 - Los registros históricos aceptados/rechazados/revocados se conservan para auditoría.
@@ -45,7 +49,8 @@
 - Token de un solo uso, hash en reposo, expiración de siete días y revocación al renovar.
 - Las operaciones sensibles se ejecutan en backend con credenciales de servidor.
 - El rol de autorización se establece en `app_metadata.role`; nunca confiar en `user_metadata`.
-- Si la creación de Auth o perfil falla, se revierte el alta y se restaura la invitación para permitir reintento seguro.
+- Si la creación de Auth, perfil o vinculación de proyectos falla, se intenta revertir el alta y se restaura la invitación para permitir reintento seguro.
+- La recuperación de una operación interrumpida no crea un segundo usuario y vuelve a comprobar los proyectos aceptados pendientes.
 
 ## Variables requeridas
 - `SUPABASE_URL` y `SUPABASE_SECRET_KEY` (o `SUPABASE_SERVICE_ROLE_KEY`) solo en backend.
@@ -61,4 +66,6 @@
 - Reinvitar después de rechazo, vencimiento, baja o eliminación de cuenta.
 - Simular Mailjet failed/bounced y comprobar que el estado no se confunde con el estado comercial.
 - Intentar dos aceptaciones simultáneas y aceptar/rechazar concurrentemente.
+- Simular interrupción después de crear Auth y comprobar que la recuperación repara perfil y proyectos sin duplicar cuenta.
+- Simular fallo al marcar la invitación como aceptada y comprobar que se eliminan los vínculos provisionales, perfil y usuario Auth; verificar también que un fallo de compensación exige revisión manual.
 - Verificar que la invitación no crea cuenta antes de enviar contraseña.
