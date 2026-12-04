@@ -209,6 +209,7 @@ set search_path = ''
 as $function$
 declare
   submission_status text;
+  old_submission_status text;
   target_submission_id uuid;
 begin
   if tg_table_name = 'discovery_submissions' then
@@ -217,6 +218,15 @@ begin
     end if;
     if tg_op = 'DELETE' then return old; end if;
     return new;
+  end if;
+
+  if tg_op = 'UPDATE' then
+    select s.status into old_submission_status
+    from public.discovery_submissions s
+    where s.id = old.submission_id;
+    if old_submission_status = 'submitted' then
+      raise exception 'Answers belonging to a submitted response are immutable';
+    end if;
   end if;
 
   if tg_op = 'DELETE' then
@@ -244,6 +254,8 @@ drop trigger if exists discovery_answers_immutable on public.discovery_answers;
 create trigger discovery_answers_immutable
 before insert or update or delete on public.discovery_answers
 for each row execute function public.prevent_submitted_discovery_mutation();
+
+revoke all on function public.sync_work_case_from_lead(), public.prevent_submitted_discovery_mutation() from public, anon, authenticated;
 
 comment on table public.discovery_submissions is 'Draft responses can be resumed; submitted responses and their answers are immutable.';
 
