@@ -60,10 +60,10 @@ with candidates as (
       select 1 from public.work_cases existing
       where existing.project_id = c.project_id
     )
-  returning w.id,w.project_id,c.opportunity_id
+  returning w.id,w.project_id
 )
 insert into public.work_case_events(case_id,event_type,summary,metadata)
-select id,'project_linked','Expediente existente vinculado a su proyecto.',jsonb_build_object('project_id',project_id,'opportunity_id',opportunity_id)
+select id,'project_linked','Expediente existente vinculado a su proyecto.',jsonb_build_object('project_id',project_id)
 from linked;
 
 create table if not exists public.project_requirements (
