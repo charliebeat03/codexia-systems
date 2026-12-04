@@ -74,7 +74,8 @@ export default function PublicDiscoveryFormPage() {
   const visibleCount=questions.filter(question=>isVisible(question,answers)).length
 
   async function uploadDiscoveryFile(question:DiscoveryQuestion,file:File) {
-    if(!token||!form||!supabase||uploadingQuestion)return
+    if(!token||!form||uploadingQuestion)return
+    if(!supabase){setError('El servicio de archivos no está disponible en este momento.');return}
     if(file.size<=0||file.size>10*1024*1024){setError('Cada archivo debe pesar más de 0 y hasta 10 MB.');return}
     setUploadingQuestion(question.id);setError('');setMessage('')
     try {
