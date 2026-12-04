@@ -188,6 +188,53 @@ export default function PortalPage() {
     setUpdateForm({title:'',body:'',visibility:'client'});setFeedback('Actualización publicada.');await load()
   }
 
+  async function createRequirement(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !user || !selected || !selectedCase || !admin) return
+    const weight=Number(requirementForm.weight)
+    if (!Number.isFinite(weight) || weight<=0 || weight>1000) { setError('El peso debe estar entre 0 y 1000.'); return }
+    setBusy(true);setError('');setFeedback('')
+    const {error:createError}=await (supabase as any).from('project_requirements').insert({
+      case_id:selectedCase.id,project_id:selected.id,requirement_type:requirementForm.requirement_type,
+      title:requirementForm.title.trim(),description:requirementForm.description.trim(),
+      acceptance_criteria:requirementForm.acceptance_criteria.trim(),priority:requirementForm.priority,
+      weight,visibility:requirementForm.visibility,created_by:user.id,
+    })
+    if(createError){setError(createError.message);setBusy(false);return}
+    setRequirementForm({requirement_type:'functional',title:'',description:'',acceptance_criteria:'',priority:'normal',weight:'1',visibility:'internal'})
+    setFeedback('Requisito añadido al alcance del proyecto.');await load()
+  }
+
+  async function updateRequirementStatus(item:ProjectRequirement,status:ProjectRequirement['status']) {
+    if(!supabase||!staff)return
+    const {error:updateError}=await (supabase as any).from('project_requirements').update({status}).eq('id',item.id)
+    if(updateError){setError(updateError.message);return}
+    setFeedback('Estado del requisito actualizado.');await load()
+  }
+
+  async function createDeliverable(event:FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    if (!supabase || !user || !selected || !selectedCase || !admin) return
+    const weight=Number(deliverableForm.weight)
+    if (!Number.isFinite(weight) || weight<=0 || weight>1000) { setError('El peso debe estar entre 0 y 1000.'); return }
+    setBusy(true);setError('');setFeedback('')
+    const {error:createError}=await (supabase as any).from('project_deliverables').insert({
+      case_id:selectedCase.id,project_id:selected.id,title:deliverableForm.title.trim(),
+      description:deliverableForm.description.trim(),weight,visibility:deliverableForm.visibility,
+      due_at:deliverableForm.due_at||null,created_by:user.id,
+    })
+    if(createError){setError(createError.message);setBusy(false);return}
+    setDeliverableForm({title:'',description:'',weight:'1',visibility:'client',due_at:''})
+    setFeedback('Entregable añadido al proyecto.');await load()
+  }
+
+  async function updateDeliverableStatus(item:ProjectDeliverable,status:ProjectDeliverable['status']) {
+    if(!supabase||!staff)return
+    const {error:updateError}=await (supabase as any).from('project_deliverables').update({status,completed_at:status==='accepted'?new Date().toISOString():null}).eq('id',item.id)
+    if(updateError){setError(updateError.message);return}
+    setFeedback('Estado del entregable actualizado.');await load()
+  }
+
   async function uploadDocument(event:FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (!supabase || !user || !selected || !staff || !file) return
     if (file.size > 10*1024*1024) {setError('El archivo supera el límite de 10 MB.');return}
