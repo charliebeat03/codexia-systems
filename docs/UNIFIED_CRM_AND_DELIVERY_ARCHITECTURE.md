@@ -279,3 +279,5 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - vercel.json conserva las URLs públicas existentes mediante rewrites explícitos antes del fallback SPA.
 - Inventario resultante: 12 funciones serverless. No requiere Pro ni otro gasto adicional.
 - Antes de publicar se debe confirmar que Vercel acepta las rutas catch-all y los rewrites en una preview READY, y probar cada endpoint.
+
+- Los routers compartidos no confían en parámetros de query para decidir si ejecutar una acción pública o interna: presupuesto público se distingue por token + acción en el body; acciones internas de CRM por tipo de operación en el body, manteniendo autorización propia en cada handler.
