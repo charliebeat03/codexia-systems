@@ -166,7 +166,7 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Migración preparada para `profiles.is_active`, metadatos de baja, `account_invitations.processing_started_at` y funciones RLS que exigen un perfil activo.
 
 ### Pendiente antes de probar o desplegar
-- La migración `20261202090000_safe_team_deactivation_and_invitation_recovery.sql` está en esta rama y **no se ha aplicado a Supabase**.
+- La migración `20261202080000_safe_team_deactivation_and_invitation_recovery.sql` está en esta rama y **no se ha aplicado a Supabase**.
 - La UI de Usuarios debe cambiar el texto/confirmación de “eliminar” a “retirar acceso”, mostrar la cantidad de tareas activas y ofrecer reactivación al owner.
 - Revisar RLS de todas las tablas y funciones que consulten rol directamente, además de `private.is_staff/is_admin/is_owner`.
 - Ejecutar build, TypeScript, pruebas unitarias y pruebas E2E de invitación, baja y reactivación en entorno aislado.
