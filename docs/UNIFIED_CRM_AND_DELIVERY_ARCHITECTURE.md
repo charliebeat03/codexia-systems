@@ -283,3 +283,9 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Los routers compartidos no confían en parámetros de query para decidir si ejecutar una acción pública o interna: presupuesto público se distingue por token + acción en el body; acciones internas de CRM por tipo de operación en el body, manteniendo autorización propia en cada handler.
 
 - La función de descubrimiento utiliza rewrites explícitos en vercel.json en lugar de depender de rutas catch-all no verificadas en el runtime Node.js.
+
+### Comprobación de compatibilidad de esquema existente (solo lectura)
+- Se consultó information_schema en Supabase de producción sin ejecutar escrituras ni migraciones.
+- Se confirmaron las columnas base utilizadas por el backfill y los triggers en leads, crm_contacts, crm_opportunities, crm_quotes, projects y profiles; también account_invitations, project_documents y project_updates.
+- Las columnas nuevas (is_active, quote_id, work_case_id, snapshots, adjuntos, requisitos, entregables y señales GitHub) siguen pendientes de migración, como corresponde.
+- Esta comprobación reduce el riesgo de referencias a columnas base inexistentes, pero no sustituye ejecutar las migraciones en un PostgreSQL/Supabase aislado.
