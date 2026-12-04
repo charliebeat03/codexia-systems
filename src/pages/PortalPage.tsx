@@ -133,6 +133,10 @@ export default function PortalPage() {
   const selected = useMemo(()=>projects.find(project=>project.id===selectedProject) || projects[0] || null,[projects,selectedProject])
   const visibleUpdates = useMemo(()=>updates.filter(update=>update.project_id===selected?.id),[updates,selected])
   const visibleDocuments = useMemo(()=>documents.filter(document=>document.project_id===selected?.id),[documents,selected])
+  const visibleRequirements = useMemo(()=>requirements.filter(item=>item.project_id===selected?.id),[requirements,selected])
+  const visibleDeliverables = useMemo(()=>deliverables.filter(item=>item.project_id===selected?.id),[deliverables,selected])
+  const selectedProgress = useMemo(()=>deliveryProgress.find(item=>item.project_id===selected?.id)||null,[deliveryProgress,selected])
+  const selectedCase = useMemo(()=>workCases.find(item=>item.project_id===selected?.id)||null,[workCases,selected])
   const profileName = profiles.find(profile=>profile.id===user?.id)?.display_name?.trim() || user?.user_metadata?.full_name?.trim() || 'Usuario'
 
   async function logActivity(entityType:string,entityId:string,action:string,summary:string) {
