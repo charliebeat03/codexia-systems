@@ -93,7 +93,7 @@ Probar también orientación horizontal en móvil/tablet, zoom del navegador al 
 - **Inspección estática:** iniciada sobre PortalPage, CRMPage, CRMInbox, SiteShell y estilos globales.
 - **Corrección de cabecera privada:** aplicada en esta rama.
 - **Pruebas visuales en navegador y dispositivos:** pendientes; requieren preview accesible una vez disponible.
-- **Build, TypeScript, pruebas unitarias y E2E:** pendientes de ejecutar y documentar.
+- **Build, sintaxis de API y pruebas unitarias:** aprobados en GitHub Actions (run #305 para la rama combinada). **E2E y validación visual real:** pendientes por falta de preview vigente.
 - **Producción:** no desplegar desde esta tarea. Mantener cambios en `feat/unified-crm-workflow`.
 
 ## Próximas correcciones de interfaz
@@ -126,12 +126,12 @@ Probar también orientación horizontal en móvil/tablet, zoom del navegador al 
 - Validar teclado, foco visible, contraste, labels, targets táctiles y reduced motion.
 
 
-## Resultado de compilación automatizada (commit 32a8d2e)
+## Registro histórico de compilación automatizada (commit 32a8d2e, superado por CI posterior)
 - 30/30 pruebas unitarias aprobadas.
 - Comprobaciones de sintaxis de endpoints aprobadas.
 - TypeScript y Vite build aprobados.
 - Prerender SEO generó 26 documentos de rutas.
-- La preview de Vercel para este commit continúa en estado QUEUED; por ello todavía no se han capturado ni inspeccionado pantallas reales.
+- Este registro corresponde a una compilación anterior. Los previews READY disponibles ahora pertenecen a commits previos a la integración actual; el check de Vercel de la rama actual está limitado por la cuota diaria gratuita, por lo que todavía no se han capturado pantallas actuales.
 
 
 ## Segunda pasada estática de responsive (sin recursos de pago)
