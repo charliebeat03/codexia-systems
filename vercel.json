@@ -3,6 +3,22 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
+      "source": "/api/quote",
+      "destination": "/api/quotes?handler=staff"
+    },
+    {
+      "source": "/api/quote-decision",
+      "destination": "/api/quotes?handler=decision"
+    },
+    {
+      "source": "/api/crm/quote-decision",
+      "destination": "/api/crm/quotes?handler=decision"
+    },
+    {
+      "source": "/api/crm/quote-payment",
+      "destination": "/api/crm/quotes?handler=payment"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }
