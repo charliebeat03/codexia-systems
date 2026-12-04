@@ -42,7 +42,7 @@ function validateValue(question, value) {
     return Array.isArray(value) && value.length <= 30 && value.every((item) => question.options.includes(item) || (question.allowOther && typeof item === 'string' && item.startsWith('Otro:') && item.slice(5).trim().length > 0)) ? null : invalid
   }
   if (question.type === 'yes_no') return value === 'Sí' || value === 'No' || value === true || value === false ? null : invalid
-  if (question.type === 'file') return Array.isArray(value) && value.length === 0 ? null : 'La carga de archivos se habilitará en el siguiente bloque. No adjuntes archivos por este formulario todavía.'
+  if (question.type === 'file') return Array.isArray(value) && value.length <= 5 && value.every(file => file && typeof file === 'object' && /^[0-9a-f-]{36}$/i.test(String(file.id || '')) && typeof file.name === 'string' && file.name.length <= 180 && Number.isSafeInteger(Number(file.size)) && Number(file.size) > 0 && Number(file.size) <= 10 * 1024 * 1024) ? null : invalid
   return invalid
 }
 
@@ -120,7 +120,22 @@ export default async function handler(req, res) {
     if (!question) return send(res,400,{error:'El formulario contiene una pregunta desconocida. Recarga el enlace.'})
     const validation = validateValue(question,value)
     if (validation) return send(res,422,{error:validation})
-    answers[questionId] = value
+    if (question.type === 'file' && Array.isArray(value) && value.length) {
+      if (!existing?.id) return send(res, 422, { error: 'Vuelve a adjuntar los archivos antes de enviar este formulario.' })
+      const ids = value.map(file => file.id)
+      const { data: storedFiles, error: filesError } = await db.from('work_case_documents')
+        .select('id,file_name,file_size,content_type')
+        .eq('submission_id', existing.id).in('id', ids)
+      if (filesError || (storedFiles || []).length !== ids.length) return send(res, 422, { error: 'Uno de los archivos adjuntos ya no está disponible. Vuelve a adjuntarlo.' })
+      const storedById = new Map(storedFiles.map(file => [file.id, file]))
+      const normalized = value.map(file => {
+        const stored = storedById.get(file.id)
+        return { id: stored.id, name: stored.file_name, contentType: stored.content_type, size: Number(stored.file_size) }
+      })
+      answers[questionId] = normalized
+    } else {
+      answers[questionId] = value
+    }
   }
   const hiddenQuestionIds = questions.filter((question) => !isVisible(question,answers,byId)).map((question) => question.id)
   for (const questionId of hiddenQuestionIds) delete answers[questionId]
