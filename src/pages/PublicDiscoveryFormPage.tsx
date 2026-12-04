@@ -94,7 +94,7 @@ export default function PublicDiscoveryFormPage() {
   }
 
   async function save(action:'save'|'submit') {
-    if(!form||saving||submitted)return
+    if(!form||saving||submitted||uploadingQuestion)return
     setSaving(true);setError('');setMessage('')
     try {
       const response=await fetch('/api/discovery/respond',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action,token,answers,respondentName})})
@@ -117,7 +117,7 @@ export default function PublicDiscoveryFormPage() {
     <form className="discovery-public-form" onSubmit={event=>{event.preventDefault();void save('submit')}}>
       <label className="discovery-respondent">Tu nombre (opcional)<input value={respondentName} disabled={submitted} maxLength={120} onChange={event=>setRespondentName(event.target.value)}/></label>
       {form.schema.sections.map(section=><section className="discovery-public-section" key={section.id}><h2>{section.title}</h2>{section.questions.filter(question=>isVisible(question,answers)).map(question=><div className="discovery-public-question" key={question.id}><span>{question.title}{question.required&&<b aria-label="obligatoria"> *</b>}</span>{question.help&&<small>{question.help}</small>}<QuestionField question={question} value={answers[question.id]} disabled={submitted||saving} uploading={uploadingQuestion===question.id} onUpload={file=>void uploadDiscoveryFile(question,file)} onChange={value=>setAnswers(old=>({...old,[question.id]:value}))}/></div>)}</section>)}
-      {!submitted&&<div className="discovery-public-actions"><button type="button" className="discovery-save-button" disabled={saving} onClick={()=>void save('save')}>{saving?'Guardando…':'Guardar borrador'}</button><button type="submit" className="discovery-submit-button" disabled={saving}><Send size={16}/>{saving?'Enviando…':'Enviar respuestas'}</button></div>}
+      {!submitted&&<div className="discovery-public-actions"><button type="button" className="discovery-save-button" disabled={saving||Boolean(uploadingQuestion)} onClick={()=>void save('save')}>{saving?'Guardando…':'Guardar borrador'}</button><button type="submit" className="discovery-submit-button" disabled={saving||Boolean(uploadingQuestion)}><Send size={16}/>{saving?'Enviando…':'Enviar respuestas'}</button></div>}
       {submitted&&<p className="discovery-readonly-note">Este formulario está cerrado y tus respuestas ya no se pueden modificar.</p>}
     </form>
     <p className="discovery-privacy-note"><FileText size={14}/> Tus respuestas se utilizarán únicamente para comprender tu solicitud y preparar el trabajo relacionado con ella.</p>
