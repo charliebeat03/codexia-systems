@@ -78,6 +78,8 @@ export default async function handler(req, res) {
     const {data:auth,error:authError}=await admin.auth.getUser(bearer)
     if(authError||!auth.user) return send(res,401,{error:'La sesión no es válida.'})
     const actor=auth.user, actorRole=actor.app_metadata?.role
+    const {data:actorProfile,error:actorProfileError}=await admin.from('profiles').select('is_active').eq('id',actor.id).maybeSingle()
+    if(actorProfileError||actorProfile?.is_active!==true) return send(res,403,{error:'La cuenta no está activa.'})
     if(!['owner','admin'].includes(actorRole)) return send(res,403,{error:'No tienes permisos para administrar invitaciones.'})
     if(action==='list'){
       const {data,error}=await admin.from('account_invitations').select('id,email,display_name,role,status,created_at,expires_at,responded_at,email_status,email_attempted_at,email_event_at,email_detail').order('created_at',{ascending:false}).limit(100)
