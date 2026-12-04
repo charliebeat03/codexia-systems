@@ -4,7 +4,7 @@ on:
   pull_request:
     branches: [main]
   push:
-    branches: [main, feat/unified-crm-workflow]
+    branches: [main, feat/digital-quote-acceptance, feat/unified-crm-workflow]
 
 permissions:
   contents: read
