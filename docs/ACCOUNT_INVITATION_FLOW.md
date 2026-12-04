@@ -69,3 +69,11 @@
 - Simular interrupción después de crear Auth y comprobar que la recuperación repara perfil y proyectos sin duplicar cuenta.
 - Simular fallo al marcar la invitación como aceptada y comprobar que se eliminan los vínculos provisionales, perfil y usuario Auth; verificar también que un fallo de compensación exige revisión manual.
 - Verificar que la invitación no crea cuenta antes de enviar contraseña.
+
+## Baja de cuentas y sesiones existentes
+
+- `profiles.is_active` es la fuente de verdad para permitir operaciones de equipo. Los helpers privados `is_active_account`, `is_staff`, `is_admin` e `is_owner` incorporan ese estado a las políticas RLS.
+- Los endpoints privilegiados que usan service role comprueban también el perfil del actor; no basta con que el JWT conserve `app_metadata.role`.
+- La baja bloquea la cuenta en Auth y revoca sesiones globales. El proveedor de autenticación del cliente comprueba `profiles.is_active` al iniciar o renovar sesión y cierra la sesión local si detecta una cuenta desactivada.
+- La comprobación estática de regresión cubre las rutas de administración, decisiones CRM, respuestas, invitaciones, presupuestos, formularios y sincronización GitHub.
+- La reactivación vuelve a habilitar el perfil y Auth, pero requiere iniciar sesión de nuevo.
