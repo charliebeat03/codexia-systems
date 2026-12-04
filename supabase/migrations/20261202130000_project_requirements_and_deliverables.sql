@@ -18,14 +18,18 @@ begin
     should_link := new.project_id is not null and old.project_id is distinct from new.project_id;
   end if;
   if should_link and new.lead_id is not null then
-    update public.work_cases
+    update public.work_cases w
     set project_id = new.project_id,
         client_id = (select p.client_id from public.projects p where p.id = new.project_id),
         status = 'active',
         updated_at = now()
-    where lead_id = new.lead_id
-      and (project_id is null or project_id = new.project_id)
-    returning id into linked_case_id;
+    where w.lead_id = new.lead_id
+      and (w.project_id is null or w.project_id = new.project_id)
+      and not exists (
+        select 1 from public.work_cases existing
+        where existing.project_id = new.project_id and existing.id <> w.id
+      )
+    returning w.id into linked_case_id;
     if linked_case_id is not null then
       insert into public.work_case_events(case_id,actor_id,event_type,summary,metadata)
       values(linked_case_id,new.created_by,'project_linked','El expediente quedó vinculado a un proyecto.',jsonb_build_object('project_id',new.project_id,'opportunity_id',new.id));
@@ -157,6 +161,8 @@ drop trigger if exists projects_sync_work_case_client on public.projects;
 create trigger projects_sync_work_case_client
 after update of client_id on public.projects
 for each row execute function public.sync_work_case_client_from_project();
+
+revoke all on function public.sync_work_case_from_opportunity(), public.link_work_case_to_project(), public.sync_work_case_client_from_project() from public, anon, authenticated;
 
 create or replace view public.project_delivery_progress
 with (security_invoker = true)
