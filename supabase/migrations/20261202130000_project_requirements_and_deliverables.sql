@@ -40,6 +40,32 @@ create trigger crm_opportunity_sync_work_case
 after insert or update on public.crm_opportunities
 for each row execute function public.sync_work_case_from_opportunity();
 
+-- Backfill legacy opportunities that already created projects before unified cases existed.
+with candidates as (
+  select distinct on (o.lead_id) o.lead_id,o.project_id,p.client_id,o.id as opportunity_id
+  from public.crm_opportunities o
+  join public.projects p on p.id = o.project_id
+  where o.lead_id is not null and o.project_id is not null
+  order by o.lead_id,o.created_at desc,o.id desc
+), linked as (
+  update public.work_cases w
+  set project_id = c.project_id,
+      client_id = c.client_id,
+      status = 'active',
+      updated_at = now()
+  from candidates c
+  where w.lead_id = c.lead_id
+    and w.project_id is null
+    and not exists (
+      select 1 from public.work_cases existing
+      where existing.project_id = c.project_id
+    )
+  returning w.id,w.project_id,c.opportunity_id
+)
+insert into public.work_case_events(case_id,event_type,summary,metadata)
+select id,'project_linked','Expediente existente vinculado a su proyecto.',jsonb_build_object('project_id',project_id,'opportunity_id',opportunity_id)
+from linked;
+
 create table if not exists public.project_requirements (
   id uuid primary key default gen_random_uuid(),
   case_id uuid not null references public.work_cases(id) on delete restrict,
