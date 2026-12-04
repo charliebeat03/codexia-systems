@@ -323,3 +323,27 @@
   background: rgba(5,14,29,.88); color: #edf4ff; font: inherit;
 }
 .crm-acceptance-form input:focus-visible { outline: 2px solid rgba(91,220,160,.6); outline-offset: 2px; }
+
+/* Mobile-first guardrails for the simplified CRM and proposal editor. */
+.crm-shell{width:100%;max-width:100%;min-width:0;overflow-x:clip}
+.crm-record-card,.crm-panel,.crm-form,.crm-quote-editor,.crm-quote-line{min-width:0;max-width:100%}
+.crm-table-wrap{max-width:100%;overflow-x:auto;-webkit-overflow-scrolling:touch}
+@media(max-width:680px){
+  .crm-tabs{display:flex;flex-wrap:nowrap;max-width:100%;overflow-x:auto;overflow-y:hidden;overscroll-behavior-x:contain;-webkit-overflow-scrolling:touch;scrollbar-width:thin;gap:6px}
+  .crm-tabs button{flex:0 0 auto;white-space:nowrap}
+  .crm-section-head{align-items:flex-start;flex-direction:column;gap:10px}
+  .crm-form-grid{grid-template-columns:minmax(0,1fr)}
+  .crm-quote-editor-head{align-items:flex-start;flex-direction:column;gap:8px}
+  .crm-quote-line{grid-template-columns:minmax(0,1fr);gap:10px}
+  .crm-record-card{padding:15px}
+  .crm-record-controls{display:grid;grid-template-columns:minmax(0,1fr);width:100%;justify-content:stretch}
+  .crm-record-controls select,.crm-record-controls button{width:100%;min-width:0}
+  .crm-table{min-width:620px}
+  .crm-search{width:100%;max-width:100%}
+}
+@media(max-width:380px){
+  .crm-heading h1{font-size:clamp(28px,9vw,36px)}
+  .crm-panel,.crm-form{padding:15px}
+  .crm-tabs{padding:5px}
+  .crm-tabs button{padding:9px 10px;font-size:11px}
+}
