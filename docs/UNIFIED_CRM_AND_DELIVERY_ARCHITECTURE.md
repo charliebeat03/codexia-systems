@@ -290,3 +290,37 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Se confirmaron las columnas base utilizadas por el backfill y los triggers en leads, crm_contacts, crm_opportunities, crm_quotes, projects y profiles; también account_invitations, project_documents y project_updates.
 - Las columnas nuevas (is_active, quote_id, work_case_id, snapshots, adjuntos, requisitos, entregables y señales GitHub) siguen pendientes de migración, como corresponde.
 - Esta comprobación reduce el riesgo de referencias a columnas base inexistentes, pero no sustituye ejecutar las migraciones en un PostgreSQL/Supabase aislado.
+
+
+## Auditoría de separación entre PR #25 y PR #24 (4 de diciembre de 2026)
+
+La comparación directa de las ramas confirma que la implementación de aceptación digital de propuestas aparece en ambas ramas. No basta con que la documentación diga que el flujo está separado: antes de fusionar la PR #25 hay que retirar de ella la implementación comercial duplicada y conservarla en la PR #24.
+
+### Inventario confirmado de solapamientos
+
+| Área | Evidencia en `feat/unified-crm-workflow` | Tratamiento |
+|---|---|---|
+| Página pública de propuesta | `src/pages/PublicQuotePage.tsx` tiene el mismo blob que en `feat/digital-quote-acceptance` | Mantener en PR #24; retirar de PR #25 |
+| Enrutamiento de la página pública | Importación de `PublicQuotePage` y metadatos de `/propuesta` en `src/App.tsx` | Mantener en PR #24; retirar de PR #25 |
+| API pública de aceptación | `api-handlers/quote.js`, `api-handlers/quote-decision.js` y router `api/quotes.js` | Mantener en PR #24; retirar de PR #25 |
+| Decisiones y pagos internos asociados al flujo digital | `api-handlers/crm/quote-decision.js`, `api-handlers/crm/quote-payment.js`, `api/crm/quotes.js` y sus rewrites | Separar de la base operativa; conservar la funcionalidad comercial en su PR correspondiente |
+| Interfaz CRM de presupuestos | `CRMPage.tsx` ya contiene gestión de presupuestos en la base histórica; PR #25 añade campos y vínculos de integración | No eliminar el módulo histórico. Aislar únicamente los cambios de aceptación, rechazo, seguimiento de correo y pagos que pertenezcan al flujo digital |
+| Migraciones comerciales | `20261202090000` a `20261202090500`, `20261202140000_link_quotes_to_work_cases.sql` y `20261202160000_quote_email_delivery_tracking.sql` | Mantener fuera del conjunto core hasta resolver la secuencia y la integración con PR #24 |
+
+### Orden de migraciones y dependencias
+
+Las migraciones core de expedientes, requisitos, repositorios y señales GitHub no hacen referencia a `crm_quotes` en sus definiciones: `20261202120000`, `20261202130000`, `20261202150000` y `20261202170000`. La migración `20261202140000_link_quotes_to_work_cases.sql` sí depende explícitamente de `crm_quotes`, `projects.quote_id` y del flujo de aceptación. La migración `20261202160000_quote_email_delivery_tracking.sql` también pertenece al flujo comercial.
+
+Por tanto, si se despliega primero el conjunto core, no se deben aplicar después las migraciones comerciales conservando sus versiones `090000`–`090500`, `140000` y `160000`: quedarían por detrás de versiones ya aplicadas. Antes de aplicar cualquiera de esos grupos se debe decidir una secuencia única, renumerar de forma coherente las migraciones que aún no se hayan aplicado y comprobar el historial remoto de Supabase. No se ha aplicado ninguna de estas migraciones a producción.
+
+### Sincronización con main
+
+Los cuatro commits que hacen que la rama de trabajo aparezca como cuatro commits detrás de `main` son dos adiciones de la página/estilos de descubrimiento y sus dos reversiones inmediatas. El árbol de `main` vuelve al estado del merge-base para esos cambios; aun así, la sincronización final debe hacerse después de separar los flujos y revisar el diff resultante, no mediante un force-push ni una sustitución ciega de la rama.
+
+### Estado de esta auditoría
+
+- Confirmado el solapamiento de página pública, enrutamiento, handlers y migraciones comerciales.
+- Confirmado que las migraciones core 120000 y 130000 no dependen de presupuestos.
+- Identificadas como integraciones comerciales las migraciones 140000 y 160000.
+- Pendiente ejecutar la extracción real de esos cambios de PR #25, conservar la gestión histórica de presupuestos y volver a ejecutar CI.
+- No se ha modificado la base de datos, no se ha fusionado ninguna PR y no se ha desplegado a producción.
