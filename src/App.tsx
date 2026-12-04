@@ -98,7 +98,7 @@ function RouteEffects() {
     setProperty('og:image', `${window.location.origin}/assets/codexia-social-preview.webp`)
     let robots = document.querySelector<HTMLMetaElement>('meta[name="robots"]')
     if (!robots) { robots = document.createElement('meta'); robots.name = 'robots'; document.head.appendChild(robots) }
-    const isPrivateRoute = pathname === '/acceso' || pathname.startsWith('/panel') || pathname === '/propuesta'
+    const isPrivateRoute = pathname === '/acceso' || pathname === '/formulario' || pathname === '/propuesta' || pathname.startsWith('/panel')
     const isNotFoundRoute = !pageMeta[pathname] && !pathname.startsWith('/servicios/') && !pathname.startsWith('/productos/') && !pathname.startsWith('/proyectos/') && !pathname.startsWith('/recursos/') && pathname !== '/'
     robots.content = isPrivateRoute || isNotFoundRoute ? 'noindex, nofollow' : 'index, follow'
     let canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]')
