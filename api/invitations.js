@@ -154,6 +154,20 @@ export default async function handler(req, res) {
   if(createError||!created.user){await restore();return send(res,502,{error:/already|registered|exists/i.test(createError?.message||'')?'Ya existe una cuenta con ese correo. Solicita al propietario que revise el acceso.':'No se pudo crear la cuenta. La invitación sigue disponible para reintentar.'})}
   const {error:profileError}=await admin.from('profiles').upsert({id:created.user.id,email:invitation.email,display_name:invitation.display_name,role:invitation.role},{onConflict:'id'})
   if(profileError){await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'No se pudo preparar el perfil. La operación fue revertida.'})}
+  if(invitation.role==='client'){
+    const {data:matchingContacts,error:contactsError}=await admin.from('crm_contacts').select('id').ilike('email',invitation.email)
+    if(contactsError){await admin.from('profiles').delete().eq('id',created.user.id);await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'La cuenta se creó, pero no se pudieron localizar los proyectos asociados. La operación fue revertida.'})}
+    const contactIds=(matchingContacts||[]).map(item=>item.id)
+    if(contactIds.length){
+      const {data:acceptedQuotes,error:quotesError}=await admin.from('crm_quotes').select('id').in('contact_id',contactIds).eq('status','accepted')
+      if(quotesError){await admin.from('profiles').delete().eq('id',created.user.id);await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'La cuenta se creó, pero no se pudieron comprobar las propuestas aceptadas. La operación fue revertida.'})}
+      const quoteIds=(acceptedQuotes||[]).map(item=>item.id)
+      if(quoteIds.length){
+        const {error:projectLinkError}=await admin.from('projects').update({client_id:created.user.id}).in('quote_id',quoteIds).is('client_id',null)
+        if(projectLinkError){await admin.from('profiles').delete().eq('id',created.user.id);await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'La cuenta se creó, pero no se pudieron vincular los proyectos aceptados. La operación fue revertida para proteger el acceso.'})}
+      }
+    }
+  }
   const {error:finishError}=await admin.from('account_invitations').update({status:'accepted',accepted_user_id:created.user.id,responded_at:new Date().toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',invitation.id).eq('status','processing')
   if(finishError){await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'No se pudo finalizar la invitación. La cuenta fue revertida y puedes intentarlo de nuevo.'})}
   await admin.from('activity_log').insert({actor_id:invitation.created_by,entity_type:'invitation',entity_id:invitation.id,action:'accepted',summary:invitation.email+' aceptó la invitación y configuró su contraseña.'})
