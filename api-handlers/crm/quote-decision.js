@@ -62,6 +62,8 @@ export default async function handler(req, res) {
   if (authError || !authData.user) return res.status(401).json({ error: 'La sesión no es válida o ha caducado.' })
   const role = authData.user.app_metadata?.role
   if (role !== 'owner' && role !== 'admin') return res.status(403).json({ error: 'Solo el propietario o un administrador puede rechazar propuestas.' })
+  const { data: profile, error: profileError } = await admin.from('profiles').select('is_active').eq('id', authData.user.id).maybeSingle()
+  if (profileError || profile?.is_active !== true) return res.status(403).json({ error: 'La cuenta no está activa.' })
   let body
   try { body = typeof req.body === 'string' ? JSON.parse(req.body) : (req.body || {}) } catch { return res.status(400).json({ error: 'Solicitud no válida.' }) }
   if (!body || typeof body !== 'object' || Array.isArray(body) || Buffer.byteLength(JSON.stringify(body), 'utf8') > 5 * 1024) return res.status(400).json({ error: 'Solicitud no válida.' })
