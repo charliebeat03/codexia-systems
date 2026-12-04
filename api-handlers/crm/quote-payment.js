@@ -13,6 +13,8 @@ export default async function handler(req,res){
  const {data:auth,error:authError}=await db.auth.getUser(bearer)
  if(authError||!auth.user)return res.status(401).json({error:'La sesión no es válida.'})
  if(!['owner','admin'].includes(auth.user.app_metadata?.role))return res.status(403).json({error:'No tienes permisos para registrar pagos.'})
+ const {data:profile,error:profileError}=await db.from('profiles').select('is_active').eq('id',auth.user.id).maybeSingle()
+ if(profileError||profile?.is_active!==true)return res.status(403).json({error:'La cuenta no está activa.'})
  let body;try{body=typeof req.body==='string'?JSON.parse(req.body):(req.body||{})}catch{return res.status(400).json({error:'Solicitud no válida.'})}
  const quoteId=clean(body.quoteId,64),amount=Number(body.amount)
  if(!uuid.test(quoteId)||!Number.isFinite(amount)||amount<=0)return res.status(400).json({error:'Indica un presupuesto y un importe válido.'})
