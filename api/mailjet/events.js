@@ -61,7 +61,7 @@ export default async function handler(req, res) {
     const reversal = customId.match(/^lead-reversal:([0-9a-f-]{36})$/i)
     const invitationMatch = customId.match(/^account-invitation:([0-9a-f-]{36})$/i)
     const discoveryFormMatch = customId.match(/^discovery-form:([0-9a-f-]{36})$/i)
-    const quoteMatch = customId.match(/^quote:([0-9a-f-]{36}):v(\\d+)$/i)
+    const quoteMatch = customId.match(/^quote:([0-9a-f-]{36}):v(\d+)$/i)
     const legacyLeadId = customId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
 
     if (invitationMatch) {
