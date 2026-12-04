@@ -29,12 +29,14 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   useEffect(() => {
-    if (!supabase || !session?.user?.id) return
+    const client = supabase
+    const userId = session?.user?.id
+    if (!client || !userId) return
     let alive = true
     const verifyAccountStatus = async () => {
-      const { data, error } = await supabase.from('profiles').select('is_active').eq('id', session.user.id).maybeSingle()
+      const { data, error } = await client.from('profiles').select('is_active').eq('id', userId).maybeSingle()
       if (!alive || error || data?.is_active !== false) return
-      await supabase.auth.signOut({ scope: 'local' })
+      await client.auth.signOut({ scope: 'local' })
     }
     void verifyAccountStatus()
     return () => { alive = false }
