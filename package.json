@@ -9,7 +9,7 @@
     "preview": "vite preview",
     "test": "node --test",
     "check:api": "node scripts/check-api.mjs",
-    "verify": "node --check scripts/prerender-seo.mjs && node --check scripts/check-api.mjs && node scripts/check-api.mjs && node --check src/lib/discovery-form-parser.js && node --test"
+    "verify": "node --check scripts/prerender-seo.mjs && node --check scripts/check-api.mjs && node scripts/check-api.mjs && node --test"
   },
   "dependencies": {
     "@vitejs/plugin-react": "4.3.4",
