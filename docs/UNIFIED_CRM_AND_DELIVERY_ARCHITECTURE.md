@@ -254,10 +254,17 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - El panel del proyecto permite crear y actualizar requisitos funcionales/no funcionales, reglas de negocio, restricciones y entregables.
 - Los clientes solo ven los elementos con visibilidad client; el equipo puede actualizar estados y administración puede crear elementos.
 - El progreso mostrado usa la vista ponderada project_delivery_progress cuando hay elementos; la estimación manual queda como alternativa inicial cuando todavía no existen.
-- El proyecto guarda el enlace canónico de su repositorio GitHub. Codexia no concede acceso al código ni copia documentos del cliente a GitHub automáticamente.
-- Los campos para Issues/PRs/Milestones/Releases están preparados en el modelo de entregables; la sincronización automática con GitHub queda pendiente.
+- El proyecto guarda el enlace canónico de su repositorio GitHub. Codexia no concede acceso al código ni copia documentos del cliente a GitHub automáticamente. El token de sincronización se guarda únicamente como variable secreta de Vercel.
+- Los entregables guardan referencias a Issues/PRs/Milestones/Releases y el endpoint de sincronización consulta sus estados en modo solo lectura. Requiere GITHUB_TOKEN de solo lectura en Vercel; nunca cambia automáticamente el estado de entrega ni cuenta commits/líneas como progreso.
 
 ### Revisión de expedientes
 - api/discovery/review.js devuelve formularios, respuestas, documentos con enlaces temporales y eventos del expediente solo a owner/admin con perfil activo.
 - El panel muestra el historial y las respuestas con el texto original de cada pregunta.
 - La carga de archivos del cliente no expone la clave de servicio y los documentos permanecen en Storage privado; no se suben automáticamente al repositorio.
+
+
+### Sincronización GitHub
+- Endpoint protegido api/github/sync-deliverables.js consulta Issues, Pull Requests, Milestones y Releases vinculados a los entregables.
+- El token se lee exclusivamente desde la variable secreta GITHUB_TOKEN del servidor Vercel. No se solicita ni se expone al navegador.
+- Las señales se guardan como snapshot en project_deliverables.github_signals y se muestran en el portal.
+- La sincronización es de solo lectura: no cambia el estado de los entregables, no crea tareas y no usa cantidad de commits o líneas de código como progreso.
