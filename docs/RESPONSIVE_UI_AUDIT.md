@@ -124,3 +124,11 @@ Probar también orientación horizontal en móvil/tablet, zoom del navegador al 
 - En cada grupo: área privada, CRM, bandeja de notificaciones, lista de solicitudes, detalle de proyecto, formularios, adjuntos, propuestas públicas, errores, cargas y estados vacíos.
 - Revisar que no exista scroll horizontal accidental, controles tapados, títulos truncados, botones fuera de pantalla ni formularios con columnas demasiado estrechas.
 - Validar teclado, foco visible, contraste, labels, targets táctiles y reduced motion.
+
+
+## Resultado de compilación automatizada (commit 32a8d2e)
+- 30/30 pruebas unitarias aprobadas.
+- Comprobaciones de sintaxis de endpoints aprobadas.
+- TypeScript y Vite build aprobados.
+- Prerender SEO generó 26 documentos de rutas.
+- La preview de Vercel para este commit continúa en estado QUEUED; por ello todavía no se han capturado ni inspeccionado pantallas reales.
