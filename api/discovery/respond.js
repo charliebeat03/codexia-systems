@@ -169,7 +169,7 @@ export default async function handler(req, res) {
     const { error: hiddenDeleteError } = await db.from('discovery_answers').delete().eq('submission_id',submission.id).in('question_id',hiddenQuestionIds)
     if (hiddenDeleteError) return send(res,502,{error:'No se pudieron actualizar las respuestas condicionales. Inténtalo de nuevo.'})
   }
-  const answerRows = Object.entries(incoming).filter(([questionId]) => !hiddenQuestionIds.includes(questionId)).map(([question_id,answer]) => ({submission_id:submission.id,question_id,answer,updated_at:new Date().toISOString()}))
+  const answerRows = Object.entries(answers).filter(([questionId]) => !hiddenQuestionIds.includes(questionId)).map(([question_id,answer]) => ({submission_id:submission.id,question_id,answer,updated_at:new Date().toISOString()}))
   if (answerRows.length) {
     const { error: upsertError } = await db.from('discovery_answers').upsert(answerRows,{onConflict:'submission_id,question_id'})
     if (upsertError) return send(res,502,{error:'No se pudieron guardar todas las respuestas. Puedes volver a intentarlo.'})
@@ -192,5 +192,5 @@ export default async function handler(req, res) {
     })
     return send(res,200,{ok:true,status:'submitted',submittedAt,message:'Tus respuestas se enviaron correctamente.'})
   }
-  return send(res,200,{ok:true,status:'draft',message:'Borrador guardado. Puedes volver más tarde usando este mismo enlace.'})
+  return send(res,200,{ok:true,status:'draft',submissionId:submission.id,message:'Borrador guardado. Puedes volver más tarde usando este mismo enlace.'})
 }
