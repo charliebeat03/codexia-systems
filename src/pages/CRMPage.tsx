@@ -21,7 +21,7 @@ type LeadHistory = { id:string; lead_id:string; from_status:string|null; to_stat
 
 const tabs = [
   {id:'overview',label:'Resumen',icon:BriefcaseBusiness},
-  {id:'leads',label:'Consultas',icon:Users},
+  {id:'leads',label:'Solicitudes',icon:Users},
   {id:'contacts',label:'Contactos',icon:ContactRound},
   {id:'opportunities',label:'Oportunidades',icon:BadgeDollarSign},
   {id:'tasks',label:'Tareas',icon:ClipboardList},
