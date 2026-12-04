@@ -88,26 +88,31 @@ export default async function handler(req,res){
   if(deliverablesError)return send(res,502,{error:'No se pudieron cargar los entregables.'})
   const checkedAt=new Date().toISOString()
   let updated=0
-  try{
-    for(const item of deliverables||[]){
-      const references=[
-        ['issue',item.github_issue_url],
-        ['pull_request',item.github_pull_request_url],
-        ['milestone',item.github_milestone_url],
-        ['release',item.github_release_url],
-      ].filter(([,value])=>Boolean(value))
-      const signals=[]
-      for(const [kind,value] of references){
-        const reference=parseReference(value,kind,identity)
-        if(!reference)throw new Error('Una referencia GitHub no pertenece al repositorio vinculado o no tiene un formato admitido.')
-        const payload=await githubGet('/repos/'+encodeURIComponent(identity.owner)+'/'+encodeURIComponent(identity.repo)+reference.api,githubToken)
-        signals.push(normalizeSignal(kind,payload,reference.url))
-      }
-      const {error:updateError}=await db.from('project_deliverables').update({github_signals:signals,github_signal_checked_at:checkedAt}).eq('id',item.id).eq('project_id',projectId)
-      if(updateError)throw new Error('No se pudieron guardar las señales de GitHub para todos los entregables.')
-      updated+=1
-    }
-  }catch(error){return send(res,502,{error:error instanceof Error?error.message:'No se pudo consultar GitHub.',updated})}
+  const failures=[]
+  const items=deliverables||[]
+  for(let offset=0;offset<items.length;offset+=10){
+    const batch=items.slice(offset,offset+10)
+    await Promise.all(batch.map(async item=>{
+      try{
+        const references=[
+          ['issue',item.github_issue_url],
+          ['pull_request',item.github_pull_request_url],
+          ['milestone',item.github_milestone_url],
+          ['release',item.github_release_url],
+        ].filter(([,value])=>Boolean(value))
+        const signals=await Promise.all(references.map(async ([kind,value])=>{
+          const reference=parseReference(value,kind,identity)
+          if(!reference)throw new Error('Una referencia GitHub no pertenece al repositorio vinculado o no tiene un formato admitido.')
+          const payload=await githubGet('/repos/'+encodeURIComponent(identity.owner)+'/'+encodeURIComponent(identity.repo)+reference.api,githubToken)
+          return normalizeSignal(kind,payload,reference.url)
+        }))
+        const {error:updateError}=await db.from('project_deliverables').update({github_signals:signals,github_signal_checked_at:checkedAt}).eq('id',item.id).eq('project_id',projectId)
+        if(updateError)throw new Error('No se pudieron guardar las señales para '+item.title+'.')
+        updated+=1
+      }catch(error){failures.push(error instanceof Error?error.message:'Error consultando un entregable.')}
+    }))
+  }
+  if(failures.length)return send(res,502,{error:failures[0],updated,failed:failures.length})
   const {data:workCase}=await db.from('work_cases').select('id').eq('project_id',projectId).maybeSingle()
   if(workCase) await db.from('work_case_events').insert({case_id:workCase.id,actor_id:auth.user.id,event_type:'github_signals_synced',summary:'Se actualizaron las señales de Issues, Pull Requests, Milestones y Releases.',metadata:{project_id:projectId,updated}})
   return send(res,200,{ok:true,checkedAt,updated,repo:project.github_repo_url,message:'Se actualizaron las señales de GitHub. Los estados de entrega no se modificaron automáticamente.'})
