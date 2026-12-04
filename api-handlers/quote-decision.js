@@ -2,6 +2,7 @@ import { createHash, randomBytes } from 'node:crypto'
 import { createClient } from '@supabase/supabase-js'
 
 const clean=(v,n=1200)=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(0,n)
+const escapeLike = value => String(value ?? '').replace(/[\\%_]/g, character => '\\' + character)
 const hash=v=>createHash('sha256').update(v).digest('hex')
 const escapeHtml=v=>String(v).replace(/[&<>"']/g,c=>c==='&'?'&amp;':c==='<'?'&lt;':c==='>'?'&gt;':c==='"'?'&quot;':'&#39;')
 function client(){
@@ -23,9 +24,9 @@ async function notify(to,subject,heading,bodyText,customId,htmlOverride){
  }catch{return false}
 }
 async function inviteClientIfNeeded(db,email,name,quoteId){
- const {data:profile}=await db.from('profiles').select('id,role').ilike('email',email).maybeSingle()
+ const {data:profile}=await db.from('profiles').select('id,role').ilike('email', escapeLike(email)).maybeSingle()
  if(profile)return profile.role==='client'?{sent:false,alreadyActive:true}:{sent:false,error:'El correo ya está asociado a una cuenta interna. El propietario debe revisar el acceso del cliente.'}
- const {data:pending}=await db.from('account_invitations').select('id').eq('status','pending').ilike('email',email).maybeSingle()
+ const {data:pending}=await db.from('account_invitations').select('id').eq('status','pending').ilike('email', escapeLike(email)).maybeSingle()
  if(pending)return {sent:false,alreadyInvited:true}
  const {data:owner}=await db.from('profiles').select('id').eq('role','owner').order('created_at',{ascending:true}).limit(1).maybeSingle()
  if(!owner)return {sent:false,error:'No se encontró el propietario para generar la invitación.'}

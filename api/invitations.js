@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { createHash, randomBytes } from 'node:crypto'
 
 const clean = (value, max = 500) => String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').trim().slice(0, max)
+const escapeLike = value => String(value ?? '').replace(/[\\%_]/g, character => '\\' + character)
 const emailPattern = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
 const hash = value => createHash('sha256').update(value).digest('hex')
 const tokenPattern = /^[a-f0-9]{64}$/
@@ -86,10 +87,10 @@ export default async function handler(req, res) {
     const email=clean(body.email,160).toLowerCase(), displayName=clean(body.displayName,100), role=clean(body.role,20)
     if(!emailPattern.test(email)||displayName.length<2||!['client','team','admin'].includes(role)) return send(res,400,{error:'Indica nombre, correo y rol válidos.'})
     if(role==='admin'&&actorRole!=='owner') return send(res,403,{error:'Solo el propietario puede invitar administradores.'})
-    const {data:profile}=await admin.from('profiles').select('id').ilike('email',email).maybeSingle()
+    const {data:profile}=await admin.from('profiles').select('id').ilike('email', escapeLike(email)).maybeSingle()
     if(profile) return send(res,409,{error:'Ya existe un perfil asociado a ese correo.'})
 
-    const {data:oldInvites,error:oldError}=await admin.from('account_invitations').select('id,status,expires_at,processing_started_at,display_name,role').ilike('email',email).in('status',['pending','processing'])
+    const {data:oldInvites,error:oldError}=await admin.from('account_invitations').select('id,status,expires_at,processing_started_at,display_name,role').ilike('email', escapeLike(email)).in('status',['pending','processing'])
     if(oldError) return send(res,502,{error:'No se pudieron revisar las invitaciones anteriores.'})
     const now=new Date()
     for(const old of oldInvites||[]){
