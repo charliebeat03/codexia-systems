@@ -4,19 +4,19 @@
   "rewrites": [
     {
       "source": "/api/quote",
-      "destination": "/api/quotes?handler=staff"
+      "destination": "/api/quotes"
     },
     {
       "source": "/api/quote-decision",
-      "destination": "/api/quotes?handler=decision"
+      "destination": "/api/quotes"
     },
     {
       "source": "/api/crm/quote-decision",
-      "destination": "/api/crm/quotes?handler=decision"
+      "destination": "/api/crm/quotes"
     },
     {
       "source": "/api/crm/quote-payment",
-      "destination": "/api/crm/quotes?handler=payment"
+      "destination": "/api/crm/quotes"
     },
     {
       "source": "/(.*)",
