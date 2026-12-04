@@ -317,17 +317,18 @@ La secuencia restante queda ordenada cronológicamente al integrar ambas PR:
 5. `20261202150000_project_github_repository.sql` (PR #25)
 6. `20261202170000_github_delivery_signals.sql` (PR #25)
 
-Las migraciones core de PR #25 no dependen de `crm_quotes`. La migración de vinculación presupuesto-expediente y el seguimiento avanzado de correo ya no forman parte del conjunto. No se debe renumerar la secuencia restante ni aplicar nada a producción hasta validar SQL/RLS en PostgreSQL aislado y comparar el historial remoto de Supabase.
+Las migraciones core de PR #25 no dependen de `crm_quotes`. La migración de vinculación presupuesto-expediente y el seguimiento avanzado de correo ya no forman parte del conjunto. No se debe renumerar la secuencia restante. La secuencia completa ya se aplicó en un PostgreSQL 17 efímero con un fixture base compatible con Supabase y aserciones funcionales; antes de producción aún debe revisarse el historial remoto y aplicarse el conjunto aprobado en una ventana controlada.
 
 ### Auditoría técnica y estado de verificación
 
 - Separación aplicada y PR #25 apilada sobre PR #24; el diff de PR #25 contiene únicamente los cambios operativos.
 - Gestión histórica de presupuestos conservada en `CRMPage.tsx`.
 - Endpoints comerciales consolidados en PR #24; el árbol combinado contiene exactamente 12 funciones serverless.
-- Revisión estática SQL/RLS: las funciones `SECURITY DEFINER` de triggers tienen `search_path` fijo y permisos de ejecución restringidos; los helpers privados de rol se conceden a `authenticated` y `service_role`.
+- Revisión SQL/RLS ejecutada en PostgreSQL 17 efímero: las 11 migraciones nuevas se aplicaron en orden. Las aserciones verificaron aceptación/rechazo de presupuestos, pagos y su guardia de permisos, helpers de cuenta activa, políticas RLS, asociación de proyecto-expediente, unicidad de proyecto y bloqueo de modificaciones a respuestas enviadas.
+- Las funciones `SECURITY DEFINER` de triggers tienen `search_path` fijo y permisos de ejecución restringidos; los helpers privados de rol se conceden a `authenticated` y `service_role`.
 - La inmutabilidad de respuestas de descubrimiento comprueba tanto el envío anterior como el destino al actualizar una respuesta, evitando mover respuestas fuera de un formulario ya enviado.
 - El trigger de oportunidades evita asociar un mismo proyecto a dos expedientes y provocar una violación de la restricción única.
-- CI de PR #24 aprobado; CI de la rama combinada de PR #25 en ejecución al actualizar esta nota.
+- CI de PR #24 aprobado (run #303) y CI de la rama combinada de PR #25 aprobado (run #305), incluyendo build, pruebas unitarias, sintaxis de API y migraciones en PostgreSQL 17.
 - La consulta de Supabase fue solo de lectura. Ninguna migración nueva se aplicó y no se modificó información de producción.
 - Los previews READY existentes corresponden a commits anteriores a la integración actual; no se consideran evidencia de validación de la versión actual. No se creó otro deployment por el límite diario gratuito de Vercel.
-- No se ha fusionado a `main` ni se ha desplegado a producción. La validación en PostgreSQL aislado, preview vigente, E2E y revisión visual siguen pendientes.
+- No se ha fusionado a `main` ni se ha desplegado a producción. Sigue pendiente un preview vigente para E2E y revisión visual; el check de Vercel está limitado temporalmente por la cuota diaria gratuita. La prueba aislada no sustituye la revisión final del historial remoto antes de aplicar migraciones.
