@@ -93,7 +93,7 @@ Probar también orientación horizontal en móvil/tablet, zoom del navegador al 
 - **Inspección estática:** iniciada sobre PortalPage, CRMPage, CRMInbox, SiteShell y estilos globales.
 - **Corrección de cabecera privada:** aplicada en esta rama.
 - **Pruebas visuales en navegador y dispositivos:** pendientes; requieren preview accesible una vez disponible.
-- **Build, sintaxis de API y pruebas unitarias:** aprobados en GitHub Actions (run #305 para la rama combinada). **E2E y validación visual real:** pendientes por falta de preview vigente.
+- **Build, sintaxis de API y pruebas unitarias:** aprobados en GitHub Actions (run #335 para la rama combinada). **E2E y validación visual real:** pendientes por falta de preview vigente.
 - **Producción:** no desplegar desde esta tarea. Mantener cambios en `feat/unified-crm-workflow`.
 
 ## Próximas correcciones de interfaz
