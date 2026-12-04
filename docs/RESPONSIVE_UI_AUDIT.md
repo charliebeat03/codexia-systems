@@ -132,3 +132,30 @@ Probar también orientación horizontal en móvil/tablet, zoom del navegador al 
 - TypeScript y Vite build aprobados.
 - Prerender SEO generó 26 documentos de rutas.
 - La preview de Vercel para este commit continúa en estado QUEUED; por ello todavía no se han capturado ni inspeccionado pantallas reales.
+
+
+## Segunda pasada estática de responsive (sin recursos de pago)
+Fecha de revisión: 4 dic 2026.
+
+### Áreas revisadas en código
+- Área privada: cabecera de usuario, rol, acciones CRM/salir, estadísticas, pestañas, lista y detalle de proyectos, requisitos, entregables, actualizaciones, documentos, carga de archivos, formularios, respuestas, usuarios e invitaciones.
+- CRM: cabecera, navegación, métricas, formularios, tarjetas, tablas con scroll interno, editor de presupuestos, historial y estados.
+- Bandeja de notificaciones: posición flotante, panel, lista, respuesta de correo y viewport móvil.
+- Formularios públicos: preguntas, opciones, adjuntos, borradores, acciones y estados.
+- Presupuestos públicos: tabla de conceptos, totales, respuesta y confirmación.
+- Acceso, invitaciones, seguridad de cuenta y componentes comunes.
+
+### Correcciones adicionales incluidas
+- Se compactó la cabecera del área privada en móvil: menos separación vertical, título y descripción más próximos, y acciones inmediatamente debajo.
+- Las acciones CRM y cerrar sesión usan columnas flexibles y targets táctiles de al menos 42–44 px.
+- Ajustes específicos para 320–380 px, tabletas y escritorio; anchuras mínimas, overflow-wrap y controles que no exceden el contenedor.
+- Se añadieron estados de foco visibles y ajustes de movimiento reducido en formularios y bandeja de notificaciones.
+- El panel flotante de notificaciones respeta safe-area y altura dinámica del viewport.
+- Formularios públicos y presupuestos se adaptan a pantallas estrechas sin comprimir campos ni totales.
+
+### Limitación de validación visual
+- No se ha creado un escritorio Vercel ni una rama de base de datos porque esos recursos pueden generar cargos. Se respeta el requisito de cero gastos.
+- No se ha podido tomar una captura real de la preview ni probar flujos autenticados en navegador.
+- La inspección de esta pasada es estática sobre JSX/CSS, no equivale a aprobación visual en dispositivos.
+- Matriz pendiente cuando exista una preview gratuita y accesible: 320, 360, 375, 390, 430, 768, 900, 1024, 1280, 1366, 1600 y 1920 px.
+- No publicar hasta que la preview pueda inspeccionarse o se complete una alternativa gratuita de prueba visual.
