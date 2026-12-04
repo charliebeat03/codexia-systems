@@ -103,3 +103,13 @@ Probar también orientación horizontal en móvil/tablet, zoom del navegador al 
 3. Revisar panel flotante de notificaciones en pantallas pequeñas y con teclado abierto.
 4. Completar la interfaz de expediente, revisión de respuestas, requisitos y entregables con estados responsive.
 5. Ejecutar la matriz visual y registrar capturas/resultado por tamaño antes de aprobar el PR.
+
+
+## Actualización de implementación (4 dic 2026)
+- La cabecera del área privada tiene la corrección CSS inicial para reducir el espacio entre bienvenida, CRM y cerrar sesión.
+- La navegación de pestañas del panel se mantiene en una fila horizontal desplazable en móvil.
+- Se incorporaron controles responsive para formularios públicos de descubrimiento, adjuntos, revisión de respuestas, requisitos, entregables y enlaces de repositorio.
+- La auditoría funcional ahora contempla estados de formularios, respuestas, documentos privados, propuesta pública, estados de pago y progreso ponderado.
+- Verificación visual real: pendiente. La corrección CSS no se considera aprobada hasta inspeccionar una preview actualizada en anchos 320–1920 px y corregir defectos observados.
+- Build y pruebas: se ejecutan mediante GitHub Actions; registrar el resultado del último commit antes de aprobar.
+- Producción: no desplegar hasta cerrar las pruebas y aprobar la PR.
