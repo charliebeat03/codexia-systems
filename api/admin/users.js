@@ -52,6 +52,8 @@ export default async function handler(req, res) {
   const { data: authData, error: authError } = await admin.auth.getUser(token)
   if (authError || !authData.user) return response(res, 401, { error: 'La sesión no es válida o ha caducado.' })
   const actor = authData.user
+  const { data: actorProfile, error: actorProfileError } = await admin.from('profiles').select('is_active').eq('id', actor.id).maybeSingle()
+  if (actorProfileError || actorProfile?.is_active !== true) return response(res, 403, { error: 'La cuenta no está activa.' })
   const actorRole = actor.app_metadata?.role
   const isOwner = actorRole === 'owner'
   const isAdmin = actorRole === 'admin' || isOwner
