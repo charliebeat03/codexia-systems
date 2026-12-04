@@ -47,11 +47,30 @@ export default async function handler(req, res) {
   const { data: submissions, error: submissionsError } = await db.from('discovery_submissions').select('id,form_link_id,status,respondent_name,respondent_email,submitted_at,created_at,updated_at').eq('case_id', caseId).order('created_at', { ascending: false })
   if (submissionsError) return send(res, 502, { error: 'No se pudieron consultar las respuestas.' })
   const submissionIds = (submissions || []).map(item => item.id)
+  const linkIds = [...new Set((submissions || []).map(item => item.form_link_id))]
   let answers = []
-  if (submissionIds.length) {
+  const questionTitles = new Map()
+  if (linkIds.length) {
+    const { data: links, error: linksError } = await db.from('discovery_form_links').select('id,form_version_id').in('id', linkIds)
+    if (linksError) return send(res, 502, { error: 'No se pudo recuperar la versión de los formularios.' })
+    const versionIds = [...new Set((links || []).map(item => item.form_version_id))]
+    if (versionIds.length) {
+      const { data: versions, error: versionsError } = await db.from('discovery_form_versions').select('id,schema').in('id', versionIds)
+      if (versionsError) return send(res, 502, { error: 'No se pudo recuperar la estructura de las preguntas.' })
+      for (const version of versions || []) {
+        for (const section of version.schema?.sections || []) {
+          for (const question of section.questions || []) questionTitles.set(version.id + ':' + question.id, question.title)
+        }
+      }
+    }
+    const versionByLink = new Map((links || []).map(item => [item.id, item.form_version_id]))
+    const versionBySubmission = new Map((submissions || []).map(item => [item.id, versionByLink.get(item.form_link_id)]))
     const result = await db.from('discovery_answers').select('id,submission_id,question_id,answer,updated_at').in('submission_id', submissionIds).order('updated_at')
     if (result.error) return send(res, 502, { error: 'No se pudieron cargar las respuestas.' })
-    answers = result.data || []
+    answers = (result.data || []).map(answer => ({
+      ...answer,
+      question_title: questionTitles.get(versionBySubmission.get(answer.submission_id) + ':' + answer.question_id) || answer.question_id,
+    }))
   }
   const { data: documents, error: documentsError } = await db.from('work_case_documents').select('id,submission_id,storage_path,file_name,content_type,file_size,visibility,created_at').eq('case_id', caseId).order('created_at', { ascending: false })
   if (documentsError) return send(res, 502, { error: 'No se pudieron cargar los documentos del expediente.' })
