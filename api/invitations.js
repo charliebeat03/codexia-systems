@@ -45,6 +45,20 @@ async function findAuthUser(admin, email) {
   throw new Error('No se pudo completar la comprobación de cuentas existentes.')
 }
 
+
+async function linkAcceptedProjects(admin, email, userId) {
+  const { data: contacts, error: contactsError } = await admin.from('crm_contacts').select('id').ilike('email', email)
+  if (contactsError) return { quoteIds: [], error: contactsError }
+  const contactIds = (contacts || []).map(item => item.id)
+  if (!contactIds.length) return { quoteIds: [], error: null }
+  const { data: acceptedQuotes, error: quotesError } = await admin.from('crm_quotes').select('id').in('contact_id', contactIds).eq('status', 'accepted')
+  if (quotesError) return { quoteIds: [], error: quotesError }
+  const quoteIds = (acceptedQuotes || []).map(item => item.id)
+  if (!quoteIds.length) return { quoteIds: [], error: null }
+  const { error: linkError } = await admin.from('projects').update({ client_id: userId }).in('quote_id', quoteIds).is('client_id', null)
+  return { quoteIds, error: linkError || null }
+}
+
 export default async function handler(req, res) {
   res.setHeader('Cache-Control','no-store')
   res.setHeader('Vary','Authorization')
@@ -86,6 +100,10 @@ export default async function handler(req, res) {
         if(acceptedUser?.app_metadata?.invitation_id===old.id) {
           const {error:profileRecoveryError}=await admin.from('profiles').upsert({id:acceptedUser.id,email,display_name:old.display_name,role:old.role},{onConflict:'id'})
           if(profileRecoveryError) return send(res,502,{error:'Se encontró una cuenta creada durante una invitación interrumpida, pero no se pudo recuperar su perfil. Contacta con el propietario.'})
+          if(old.role==='client'){
+            const linked=await linkAcceptedProjects(admin,email,acceptedUser.id)
+            if(linked.error) return send(res,502,{error:'Se recuperó la cuenta, pero no se pudieron vincular los proyectos aceptados. La invitación seguirá pendiente de recuperación.'})
+          }
           const {error:acceptRecoveryError}=await admin.from('account_invitations').update({status:'accepted',accepted_user_id:acceptedUser.id,responded_at:now.toISOString()}).eq('id',old.id).eq('status','processing')
           if(acceptRecoveryError) return send(res,502,{error:'La cuenta existe, pero no se pudo finalizar su invitación interrumpida. Contacta con el propietario.'})
           continue
@@ -154,22 +172,32 @@ export default async function handler(req, res) {
   if(createError||!created.user){await restore();return send(res,502,{error:/already|registered|exists/i.test(createError?.message||'')?'Ya existe una cuenta con ese correo. Solicita al propietario que revise el acceso.':'No se pudo crear la cuenta. La invitación sigue disponible para reintentar.'})}
   const {error:profileError}=await admin.from('profiles').upsert({id:created.user.id,email:invitation.email,display_name:invitation.display_name,role:invitation.role},{onConflict:'id'})
   if(profileError){await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'No se pudo preparar el perfil. La operación fue revertida.'})}
+  let linkedQuoteIds=[]
   if(invitation.role==='client'){
-    const {data:matchingContacts,error:contactsError}=await admin.from('crm_contacts').select('id').ilike('email',invitation.email)
-    if(contactsError){await admin.from('profiles').delete().eq('id',created.user.id);await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'La cuenta se creó, pero no se pudieron localizar los proyectos asociados. La operación fue revertida.'})}
-    const contactIds=(matchingContacts||[]).map(item=>item.id)
-    if(contactIds.length){
-      const {data:acceptedQuotes,error:quotesError}=await admin.from('crm_quotes').select('id').in('contact_id',contactIds).eq('status','accepted')
-      if(quotesError){await admin.from('profiles').delete().eq('id',created.user.id);await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'La cuenta se creó, pero no se pudieron comprobar las propuestas aceptadas. La operación fue revertida.'})}
-      const quoteIds=(acceptedQuotes||[]).map(item=>item.id)
-      if(quoteIds.length){
-        const {error:projectLinkError}=await admin.from('projects').update({client_id:created.user.id}).in('quote_id',quoteIds).is('client_id',null)
-        if(projectLinkError){await admin.from('profiles').delete().eq('id',created.user.id);await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'La cuenta se creó, pero no se pudieron vincular los proyectos aceptados. La operación fue revertida para proteger el acceso.'})}
-      }
+    const linked=await linkAcceptedProjects(admin,invitation.email,created.user.id)
+    if(linked.error){
+      await admin.from('profiles').delete().eq('id',created.user.id)
+      await admin.auth.admin.deleteUser(created.user.id)
+      await restore()
+      return send(res,502,{error:'No se pudieron vincular los proyectos aceptados. La operación fue revertida para proteger el acceso.'})
     }
+    linkedQuoteIds=linked.quoteIds
   }
   const {error:finishError}=await admin.from('account_invitations').update({status:'accepted',accepted_user_id:created.user.id,responded_at:new Date().toISOString(),token_hash:hash(randomBytes(32).toString('hex'))}).eq('id',invitation.id).eq('status','processing')
-  if(finishError){await admin.auth.admin.deleteUser(created.user.id);await restore();return send(res,502,{error:'No se pudo finalizar la invitación. La cuenta fue revertida y puedes intentarlo de nuevo.'})}
+  if(finishError){
+    const cleanupErrors=[]
+    if(linkedQuoteIds.length){
+      const {error:unlinkError}=await admin.from('projects').update({client_id:null}).in('quote_id',linkedQuoteIds).eq('client_id',created.user.id)
+      if(unlinkError) cleanupErrors.push('proyectos')
+    }
+    const {error:profileCleanupError}=await admin.from('profiles').delete().eq('id',created.user.id)
+    if(profileCleanupError) cleanupErrors.push('perfil')
+    const {error:userCleanupError}=await admin.auth.admin.deleteUser(created.user.id)
+    if(userCleanupError) cleanupErrors.push('cuenta de acceso')
+    await restore()
+    if(cleanupErrors.length) return send(res,502,{error:'No se pudo finalizar la invitación y la reversión requiere revisión manual: '+cleanupErrors.join(', ')+'. No vuelvas a invitar ese correo hasta revisar el registro.'})
+    return send(res,502,{error:'No se pudo finalizar la invitación. La cuenta y los vínculos provisionales fueron revertidos; puedes intentarlo de nuevo.'})
+  }
   await admin.from('activity_log').insert({actor_id:invitation.created_by,entity_type:'invitation',entity_id:invitation.id,action:'accepted',summary:invitation.email+' aceptó la invitación y configuró su contraseña.'})
   return send(res,200,{ok:true,email:invitation.email,message:'Invitación aceptada. Tu cuenta está activa; te estamos llevando a tu espacio privado.'})
 }
