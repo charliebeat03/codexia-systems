@@ -9,11 +9,12 @@ import './crm-page.css'
 type Contact = { id:string; contact_type:'company'|'small_business'|'individual'; display_name:string; organization_name:string|null; email:string|null; phone:string|null; address:string|null; tax_id:string|null; city:string|null; country:string|null; notes:string|null; created_at:string }
 type Lead = { id:string; name:string; email:string; organization:string|null; service:string; budget:string|null; timing:string|null; details:string; features:string|null; status:string; contact_id:string|null; contact_created_by_acceptance?:boolean; created_at:string; rejection_reason?:string|null; rejection_email_sent_at?:string|null; rejection_email_delivery_status?:string|null; rejection_email_event_at?:string|null; rejection_email_delivery_detail?:string|null; acceptance_email_sent_at?:string|null; acceptance_email_delivery_status?:string|null; acceptance_email_event_at?:string|null; acceptance_email_delivery_detail?:string|null; reversal_email_sent_at?:string|null; reversal_email_delivery_status?:string|null; reversal_email_event_at?:string|null; reversal_email_delivery_detail?:string|null }
 type Opportunity = { id:string; contact_id:string; title:string; description:string|null; stage:string; estimated_value:number|null; currency:string; probability:number; expected_close_date:string|null; project_id:string|null; created_at:string }
+type WorkCase = { id:string; title:string; contact_id:string|null; lead_id:string; status:string }
 type PortalProfile = { id:string; email:string; display_name:string; role:string }
 type Task = { id:string; contact_id:string|null; opportunity_id:string|null; title:string; priority:string; status:string; due_at:string|null; assigned_to:string|null }
 type ActivityRow = { id:string; contact_id:string|null; opportunity_id:string|null; activity_type:string; subject:string; body:string|null; occurred_at:string }
 type Service = { id:string; code:string; name:string; min_price:number|null; max_price:number|null; currency:string; pricing_note:string|null; active:boolean }
-type Quote = { id:string; quote_number:number; contact_id:string; opportunity_id:string|null; status:string; currency:string; subtotal:number; discount:number; total:number; valid_until:string|null; notes:string|null; payment_status?:'unpaid'|'partial'|'paid'; email_status?:string; email_event_at?:string|null; email_detail?:string|null; email_attempted_at?:string|null; accepted_at?:string|null; accepted_by_name?:string|null; accepted_by_email?:string|null; rejection_reason?:string|null; rejection_email_sent_at?:string|null; created_at:string }
+type Quote = { id:string; quote_number:number; contact_id:string; opportunity_id:string|null; work_case_id:string|null; status:string; currency:string; subtotal:number; discount:number; total:number; valid_until:string|null; notes:string|null; payment_status?:'unpaid'|'partial'|'paid'; email_status?:string; email_event_at?:string|null; email_detail?:string|null; email_attempted_at?:string|null; accepted_at?:string|null; accepted_by_name?:string|null; accepted_by_email?:string|null; rejection_reason?:string|null; rejection_email_sent_at?:string|null; created_at:string }
 type QuoteItem = { id:string; quote_id:string; service_id:string|null; description:string; quantity:number; unit_price:number; line_total:number; sort_order:number }
 type QuoteDraftItem = { description:string; quantity:string; unit_price:string }
 type LeadHistory = { id:string; lead_id:string; from_status:string|null; to_status:string; action:string; reason:string|null; actor_id:string|null; created_at:string; email_status:string|null }
@@ -62,6 +63,7 @@ export default function CRMPage() {
   const [activities,setActivities] = useState<ActivityRow[]>([])
   const [services,setServices] = useState<Service[]>([])
   const [quotes,setQuotes] = useState<Quote[]>([])
+  const [workCases,setWorkCases] = useState<WorkCase[]>([])
   const [quoteItems,setQuoteItems] = useState<QuoteItem[]>([])
   const [printingQuoteId,setPrintingQuoteId] = useState<string|null>(null)
   const [rejectingQuoteId,setRejectingQuoteId] = useState<string|null>(null)
@@ -91,7 +93,7 @@ export default function CRMPage() {
   const [activityForm,setActivityForm] = useState({contact_id:'',activity_type:'note',subject:'',body:''})
   const [serviceForm,setServiceForm] = useState({code:'',name:'',min_price:'',max_price:'',pricing_note:''})
   const [editingServiceId,setEditingServiceId] = useState<string|null>(null)
-  const [quoteForm,setQuoteForm] = useState({contact_id:'',opportunity_id:'',items:[{description:'',quantity:'1',unit_price:''}] as QuoteDraftItem[],discount:'0',valid_until:'',notes:''})
+  const [quoteForm,setQuoteForm] = useState({contact_id:'',opportunity_id:'',work_case_id:'',items:[{description:'',quantity:'1',unit_price:''}] as QuoteDraftItem[],discount:'0',valid_until:'',notes:''})
 
   const load = useCallback(async () => {
     if (!supabase || !user || !staff) return
@@ -109,11 +111,12 @@ export default function CRMPage() {
         db.from('profiles').select('id,email,display_name,role').order('display_name'),
         db.from('crm_quote_items').select('*').order('sort_order'),
         db.from('crm_lead_status_history').select('id,lead_id,from_status,to_status,action,reason,actor_id,created_at,email_status').order('created_at',{ascending:false}).limit(1000),
+        db.from('work_cases').select('id,title,contact_id,lead_id,status').order('created_at',{ascending:false}).limit(500),
       ])
       const failed = results.find((r:any)=>r.error)
       if (failed?.error) throw failed.error
       setContacts(results[0].data||[]); setOpportunities(results[1].data||[]); setTasks(results[2].data||[])
-      setActivities(results[3].data||[]); setServices(results[4].data||[]); setQuotes(results[5].data||[]); setLeads(results[6].data||[]); setPortalProfiles(results[7].data||[]); setQuoteItems(results[8].data||[]); setLeadHistory(results[9].data||[])
+      setActivities(results[3].data||[]); setServices(results[4].data||[]); setQuotes(results[5].data||[]); setLeads(results[6].data||[]); setPortalProfiles(results[7].data||[]); setQuoteItems(results[8].data||[]); setLeadHistory(results[9].data||[]); setWorkCases(results[10].data||[])
     } catch (e) {
       setError(e instanceof Error ? e.message : 'No se pudo cargar el CRM. Comprueba la conexión y los permisos.')
     } finally { setBusy(false) }
@@ -278,11 +281,11 @@ export default function CRMPage() {
     const total=Number((subtotal-discount).toFixed(2))
     setBusy(true);setError('')
     const db=supabase as any
-    const {data,error:e1}=await db.from('crm_quotes').insert({contact_id:quoteForm.contact_id,opportunity_id:quoteForm.opportunity_id||null,currency:'USD',subtotal,discount,total,valid_until:quoteForm.valid_until||null,notes:quoteForm.notes.trim()||null,created_by:user.id}).select('id').single()
+    const {data,error:e1}=await db.from('crm_quotes').insert({contact_id:quoteForm.contact_id,opportunity_id:quoteForm.opportunity_id||null,work_case_id:quoteForm.work_case_id||null,currency:'USD',subtotal,discount,total,valid_until:quoteForm.valid_until||null,notes:quoteForm.notes.trim()||null,created_by:user.id}).select('id').single()
     if(e1){setBusy(false);setError(e1.message);return}
     const {error:e2}=await db.from('crm_quote_items').insert(items.map((item,index)=>({...item,quote_id:data.id,sort_order:(index+1)*10})))
     if(e2){const {error:rollbackError}=await db.from('crm_quotes').delete().eq('id',data.id);setBusy(false);setError('No se pudieron guardar las partidas. '+(rollbackError?'El borrador quedó creado y requiere revisión manual.':'Se revirtió el borrador para evitar un presupuesto incompleto.')+' Detalle: '+e2.message);return}
-    setBusy(false);setQuoteForm({contact_id:'',opportunity_id:'',items:[{description:'',quantity:'1',unit_price:''}],discount:'0',valid_until:'',notes:''})
+    setBusy(false);setQuoteForm({contact_id:'',opportunity_id:'',work_case_id:'',items:[{description:'',quantity:'1',unit_price:''}],discount:'0',valid_until:'',notes:''})
     await finish('Presupuesto creado como borrador con '+items.length+' partida(s).')
   }
   async function sendQuote(quote:Quote) {
