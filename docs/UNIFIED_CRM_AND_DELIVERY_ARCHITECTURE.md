@@ -274,10 +274,12 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Vercel Hobby admite un máximo de 12 funciones serverless por deployment. La implementación consolida endpoints para respetar ese límite sin subir de plan.
 - /api/quote y /api/quote-decision se enrutan a una única función /api/quotes, diferenciada por el parámetro handler.
 - /api/crm/quote-decision y /api/crm/quote-payment se enrutan a /api/crm/quotes.
-- /api/discovery/forms, /respond, /review y /upload comparten la función catch-all /api/discovery/[...action].
+- /api/discovery/forms, /respond, /review y /upload se enrutan mediante rewrites explícitos a la función /api/discovery.
 - Los handlers se mantienen como módulos internos fuera de api/, para que Vercel no los cuente como funciones independientes.
 - vercel.json conserva las URLs públicas existentes mediante rewrites explícitos antes del fallback SPA.
 - Inventario resultante: 12 funciones serverless. No requiere Pro ni otro gasto adicional.
 - Antes de publicar se debe confirmar que Vercel acepta las rutas catch-all y los rewrites en una preview READY, y probar cada endpoint.
 
 - Los routers compartidos no confían en parámetros de query para decidir si ejecutar una acción pública o interna: presupuesto público se distingue por token + acción en el body; acciones internas de CRM por tipo de operación en el body, manteniendo autorización propia en cada handler.
+
+- La función de descubrimiento utiliza rewrites explícitos en vercel.json en lugar de depender de rutas catch-all no verificadas en el runtime Node.js.
