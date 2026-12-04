@@ -206,8 +206,8 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 ### Límites y seguridad
 - Ambas migraciones nuevas siguen únicamente en GitHub, en esta rama. No se han aplicado a Supabase.
 - No se ha desplegado nada a Vercel ni a producción.
-- La interfaz de vista previa es local y no guarda ni envía formularios.
-- Siguen pendientes los endpoints seguros de formularios, enlaces, respuestas y carga de documentos; la conversión de expediente a proyecto; la auditoría completa de RLS; y build/tests/E2E.
+- El panel guarda borradores persistentes, publica enlaces y permite revisar respuestas desde el expediente.
+- Siguen pendientes la validación de migraciones en un entorno aislado, la auditoría completa de RLS, pruebas E2E y la inspección visual real en navegador.
 - Vercel había comunicado límite de despliegues de 24 horas. Esperaremos a que se restablezca antes de pedir un nuevo preview.
 
 
@@ -240,4 +240,24 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - El endpoint valida respuestas por tipo, obligatoriedad y condiciones; limpia respuestas de preguntas que dejan de ser visibles.
 - Al enviar, la respuesta y sus respuestas quedan inmutables. El formulario se cierra y los otros enlaces dejan de aceptar respuestas.
 - Los formularios publicados no se editan; para ampliar información se crea un formulario complementario, conservando las respuestas anteriores.
-- La carga de archivos todavía no está habilitada. El tipo de pregunta existe en el esquema, pero el cliente ve una indicación y no puede enviar un archivo falso como respuesta.
+- Las preguntas de archivo usan enlaces temporales de carga firmada al bucket privado project-documents (10 MB, MIME restringidos); el servidor valida el enlace, la pregunta, el borrador y el objeto antes de asociarlo al expediente. La revisión interna genera enlaces de descarga temporales.
+
+
+### Propuestas y activación del proyecto
+- La antigua PR #24 se revisó y sus piezas compatibles se integraron en esta rama: snapshots versionados, enlaces de decisión de un solo uso, aceptación/rechazo transaccional y registro manual de pagos.
+- La aceptación crea un proyecto único y no implica pago. El pago solo se registra después de verificar la recepción externa.
+- crm_quotes.work_case_id vincula la propuesta directamente al expediente. La aceptación activa el mismo expediente como proyecto; la relación con oportunidad se mantiene solo para compatibilidad histórica.
+- La activación de la cuenta cliente vincula los proyectos aceptados que estaban pendientes de asignación.
+- Mailjet separa accepted_by_mailjet de entrega real y el webhook actualiza el estado de cada versión de propuesta.
+
+### Requisitos, entregables y GitHub
+- El panel del proyecto permite crear y actualizar requisitos funcionales/no funcionales, reglas de negocio, restricciones y entregables.
+- Los clientes solo ven los elementos con visibilidad client; el equipo puede actualizar estados y administración puede crear elementos.
+- El progreso mostrado usa la vista ponderada project_delivery_progress cuando hay elementos; la estimación manual queda como alternativa inicial cuando todavía no existen.
+- El proyecto guarda el enlace canónico de su repositorio GitHub. Codexia no concede acceso al código ni copia documentos del cliente a GitHub automáticamente.
+- Los campos para Issues/PRs/Milestones/Releases están preparados en el modelo de entregables; la sincronización automática con GitHub queda pendiente.
+
+### Revisión de expedientes
+- api/discovery/review.js devuelve formularios, respuestas, documentos con enlaces temporales y eventos del expediente solo a owner/admin con perfil activo.
+- El panel muestra el historial y las respuestas con el texto original de cada pregunta.
+- La carga de archivos del cliente no expone la clave de servicio y los documentos permanecen en Storage privado; no se suben automáticamente al repositorio.
