@@ -52,3 +52,17 @@ Esta rama contiene la implementación, pero no debe considerarse lista para prod
 - Verificar entrega real de Mailjet y aislamiento entre dos clientes distintos.
 
 La aceptación del presupuesto nunca debe interpretarse como comprobante de pago ni como garantía de entrega del correo en la bandeja de entrada.
+
+
+## Integración con expediente unificado (actualización 4 dic 2026)
+- El editor de presupuestos permite seleccionar un expediente con contacto asociado. Al elegirlo, el contacto se completa y la oportunidad queda desactivada para evitar vincular expedientes distintos.
+- La migración 20261202140000_link_quotes_to_work_cases.sql añade crm_quotes.work_case_id. La aceptación activa ese mismo expediente como proyecto, sin crear un expediente duplicado.
+- La activación de la cuenta de cliente enlaza proyectos aceptados que todavía no tenían client_id; los triggers propagan el cliente al expediente.
+- Se añadieron campos de seguimiento Mailjet a crm_quotes y el webhook persiste sent, delivered, bounced, blocked, spam y deferred para la versión actual.
+- El CRM diferencia accepted_by_mailjet de delivered. La aceptación por Mailjet no se presenta como confirmación de llegada a la bandeja.
+- La navegación del CRM oculta Contactos, Oportunidades, Tareas y Actividad como pasos principales. Los registros siguen existiendo para compatibilidad e informes; el flujo visible prioriza Solicitudes y Presupuestos.
+
+Migraciones adicionales:
+- 20261202140000_link_quotes_to_work_cases.sql
+- 20261202150000_project_github_repository.sql
+- 20261202160000_quote_email_delivery_tracking.sql
