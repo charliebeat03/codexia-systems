@@ -106,10 +106,21 @@ Probar también orientación horizontal en móvil/tablet, zoom del navegador al 
 
 
 ## Actualización de implementación (4 dic 2026)
-- La cabecera del área privada tiene la corrección CSS inicial para reducir el espacio entre bienvenida, CRM y cerrar sesión.
-- La navegación de pestañas del panel se mantiene en una fila horizontal desplazable en móvil.
+- La cabecera móvil del área privada ahora reduce el espacio vertical y coloca el distintivo del rol en una fila, con Abrir CRM y Cerrar sesión en dos columnas; para clientes, Cerrar sesión ocupa la fila completa.
+- La navegación de pestañas del panel y del CRM se mantiene en filas horizontales desplazables en móvil. Las secciones visibles del CRM se simplificaron a Solicitudes, Presupuestos y Catálogo para owner/admin.
 - Se incorporaron controles responsive para formularios públicos de descubrimiento, adjuntos, revisión de respuestas, requisitos, entregables y enlaces de repositorio.
 - La auditoría funcional ahora contempla estados de formularios, respuestas, documentos privados, propuesta pública, estados de pago y progreso ponderado.
-- Verificación visual real: pendiente. La corrección CSS no se considera aprobada hasta inspeccionar una preview actualizada en anchos 320–1920 px y corregir defectos observados.
+- Verificación visual real: pendiente. Las correcciones CSS están implementadas, pero no se consideran aprobadas hasta inspeccionar una preview actualizada en anchos 320–1920 px y corregir defectos observados.
 - Build y pruebas: se ejecutan mediante GitHub Actions; registrar el resultado del último commit antes de aprobar.
 - Producción: no desplegar hasta cerrar las pruebas y aprobar la PR.
+
+
+## Matriz visual obligatoria antes de producción
+- Móvil estrecho: 320 px y 360 px.
+- Móvil habitual: 375 px, 390 px y 430 px.
+- Tableta: 768 px y 900 px.
+- Portátil: 1024 px, 1280 px y 1366 px.
+- Escritorio amplio: 1600 px y 1920 px.
+- En cada grupo: área privada, CRM, bandeja de notificaciones, lista de solicitudes, detalle de proyecto, formularios, adjuntos, propuestas públicas, errores, cargas y estados vacíos.
+- Revisar que no exista scroll horizontal accidental, controles tapados, títulos truncados, botones fuera de pantalla ni formularios con columnas demasiado estrechas.
+- Validar teclado, foco visible, contraste, labels, targets táctiles y reduced motion.
