@@ -64,10 +64,10 @@ Todas las decisiones y reenvíos quedan registrados en `crm_lead_status_history`
 4. Se registran tareas y actividades para documentar llamadas, notas y seguimientos.
 5. Se configura el catálogo de servicios y sus rangos o notas de precio.
 6. Se prepara una propuesta/presupuesto seleccionando contacto, oportunidad, partidas, cantidades, precios, descuento, vigencia y notas.
-7. La propuesta se guarda como borrador y puede imprimirse. El envío al cliente se realiza fuera de la aplicación; actualmente no hay un botón de envío de presupuestos ni un portal para que el cliente acepte/rechace la propuesta directamente.
-8. Cuando el cliente responde por el canal acordado, el administrador actualiza manualmente el estado del presupuesto. Puede marcarlo como enviado, aceptado, vencido o cancelado. El rechazo utiliza una acción separada que exige motivo y envía un correo al cliente.
-9. Si el presupuesto está vinculado a una oportunidad, al marcarlo aceptado el administrador puede confirmar que también desea marcar la oportunidad como ganada. Si no está vinculado o no se promovió, la oportunidad se actualiza manualmente.
-10. Cuando la oportunidad está ganada, el equipo puede crear el proyecto correspondiente y asociarlo a una cuenta cliente existente cuyo correo coincida con el contacto.
+7. La propuesta se guarda como borrador y puede imprimirse. Desde el CRM, el administrador puede enviarla mediante un enlace privado asociado a una versión inmutable.
+8. El cliente abre `/propuesta`, revisa partidas, importes, notas y vigencia, y acepta o rechaza explícitamente. La identidad declarada debe coincidir con el correo del contacto; el enlace es de un solo uso y caduca.
+9. La decisión se registra con versión, nombre, correo, fecha del servidor e importe. La aceptación actualiza la oportunidad vinculada y crea automáticamente un proyecto único en estado `active` (En curso). Si no existe cuenta de cliente, se genera una invitación de activación; al aceptarla, el proyecto se vincula al perfil.
+10. La aceptación no implica pago. El CRM permite registrar manualmente pagos externos ya confirmados, con historial de movimientos y estado pendiente, parcial o pagado.
 11. El proyecto se gestiona desde el panel: asignación, estado/progreso, actualizaciones y documentos.
 12. El cliente inicia sesión en /acceso y entra en /panel; solo debe ver sus proyectos, las actualizaciones con visibilidad de cliente y los documentos que se le compartieron.
 
@@ -137,8 +137,9 @@ Usar cuentas y solicitudes de prueba controladas. No hacer pruebas destructivas 
 
 ## 7. Funciones comerciales aún manuales
 
-- El envío de presupuestos y su aceptación por parte del cliente no están automatizados dentro del portal. Hoy el equipo entrega la propuesta externamente y actualiza su estado en el CRM cuando recibe la respuesta.
-- Si se desea un ciclo completamente digital, faltaría un enlace seguro de propuesta para el cliente, con vista de partidas, aceptación/rechazo explícito, identidad del aprobador, fecha/hora y registro auditable. No es necesario para operar con el flujo manual actual, pero sí para afirmar que la aceptación comercial es de extremo a extremo dentro de la app.
+- La confirmación de pagos sigue siendo manual y externa: el equipo registra el importe solo después de verificar que fue recibido.
+- La entrega real de correos depende de Mailjet y del servidor destinatario; el estado `sent` no garantiza que el mensaje esté en la bandeja de entrada.
+- Las migraciones del flujo digital deben aplicarse y validarse en un entorno de prueba antes de producción. La rama de implementación no debe considerarse desplegada hasta completar CI, Preview y las pruebas manuales.
 
 ## 8. Criterio de cierre
 

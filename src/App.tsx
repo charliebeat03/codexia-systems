@@ -10,6 +10,7 @@ const SupportPage = lazy(() => import('./pages/SupportPage'))
 const EngagementPage = lazy(() => import('./pages/EngagementPage'))
 const PortfolioPage = lazy(() => import('./pages/PortfolioPage'))
 const QuotePage = lazy(() => import('./pages/QuotePage'))
+const PublicQuotePage = lazy(() => import('./pages/PublicQuotePage'))
 const PrivacyPage = lazy(() => import('./pages/PrivacyPage'))
 const AccessPage = lazy(() => import('./pages/AccessPage'))
 const PortalPage = lazy(() => import('./pages/PortalPage'))
@@ -50,6 +51,7 @@ const pageMeta: Record<string, { title: string; description: string }> = {
   '/formulario': { title: 'Formulario de descubrimiento | Codexia Systems', description: 'Comparte información para que Codexia Systems comprenda mejor tu solicitud.' },
   '/acceso': { title: 'Acceso privado | Codexia Systems', description: 'Acceso privado para clientes y equipo de Codexia Systems.' },
   '/invitacion': { title: 'Invitación | Codexia Systems', description: 'Acepta o rechaza tu invitación a Codexia Systems.' },
+  '/propuesta': { title: 'Propuesta privada | Codexia Systems', description: 'Revisa y responde a una propuesta comercial de Codexia Systems.' },
   '/panel': { title: 'Mi espacio | Codexia Systems', description: 'Consulta tus proyectos, avances y documentos en Codexia Systems.' },
   '/panel/crm': { title: 'CRM | Codexia Systems', description: 'Gestión comercial interna de Codexia Systems.' },
   '/servicios/desarrollo-de-software': { title: 'Desarrollo de software a medida | Codexia Systems', description: 'Aplicaciones web, sistemas de gestión y herramientas digitales diseñadas alrededor de los procesos reales de tu negocio.' },
@@ -135,6 +137,7 @@ function AppRoutes() {
     <Route path="/privacidad" element={<PrivacyPage />} />
     <Route path="/acceso" element={<AccessPage />} />
     <Route path="/invitacion" element={<InvitationPage />} />
+    <Route path="/propuesta" element={<PublicQuotePage />} />
     <Route path="/panel/crm" element={<CRMPage />} />
     <Route path="/panel" element={<PortalPage />} />
     <Route path="/formulario" element={<PublicDiscoveryFormPage />} />
