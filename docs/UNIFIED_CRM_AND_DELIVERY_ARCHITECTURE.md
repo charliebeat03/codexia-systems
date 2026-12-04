@@ -287,7 +287,9 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 ### Comprobación de compatibilidad de esquema existente (solo lectura)
 - Se consultó information_schema en Supabase de producción sin ejecutar escrituras ni migraciones.
 - Se confirmaron las columnas base utilizadas por el backfill y los triggers en leads, crm_contacts, crm_opportunities, crm_quotes, projects y profiles; también account_invitations, project_documents y project_updates.
-- Las columnas nuevas (is_active, quote_id, work_case_id, snapshots, adjuntos, requisitos, entregables y señales GitHub) siguen pendientes de migración, como corresponde.
+- Se confirmó que `profiles.is_active`, `account_invitations.processing_started_at` y `projects.quote_id` todavía no existen en producción; las migraciones 080000 y 090000 los incorporan. También se confirmó que `crm_opportunities.lead_id`, `project_id` y `created_by` existen y son utilizables por los triggers.
+- El vínculo `work_case_id` y el tracking comercial avanzado de correo se retiraron del conjunto, por lo que no deben aparecer en el despliegue actual.
+- El historial remoto llega a `20261201222856`; ninguna de las migraciones nuevas 080000, 090000–090500, 120000, 130000, 150000 o 170000 se ha aplicado.
 - Esta comprobación reduce el riesgo de referencias a columnas base inexistentes, pero no sustituye ejecutar las migraciones en un PostgreSQL/Supabase aislado.
 
 
@@ -297,18 +299,18 @@ La separación de código ya se ejecutó en ambas ramas. El flujo comercial digi
 
 ### Cambios aplicados
 
-- PR #24 recibió los handlers internos `api-handlers/quote.js`, `api-handlers/quote-decision.js`, `api-handlers/crm/quote-decision.js` y `api-handlers/crm/quote-payment.js`.
+- PR #24 recibió los handlers internos `api-handlers/quote.js`, `api-handlers/quote-decision.js`, `api-handlers/crm/quote-decision.js` y `api-handlers/crm/quote-payment.js`; los endpoints administrativos de propuestas comprueban también `profiles.is_active`.
 - PR #24 ahora expone los endpoints mediante `api/quotes.js` y `api/crm/quotes.js`, con rewrites explícitos en `vercel.json`. Se retiraron las cuatro funciones independientes anteriores para mantener el presupuesto de funciones de Vercel.
-- PR #25 ya no contiene la página pública de propuestas, sus estilos, los routers/handlers comerciales ni las migraciones de aceptación, rechazo, pago y seguimiento de correo.
+- PR #25 está apilada sobre PR #24: su diff no repite la página pública de propuestas, sus estilos, los routers/handlers comerciales ni las migraciones de aceptación, rechazo y pago.
 - PR #25 conserva la pestaña y el módulo CRM histórico de presupuestos, pero se retiró el vínculo provisional con `work_cases`, el seguimiento de entrega del correo y los cambios comerciales adicionales que duplicaban el alcance de PR #24.
-- La ruta `/propuesta` queda bajo la responsabilidad de PR #24. PR #25 conserva únicamente la regla de no indexación para esa ruta como integración de navegación.
+- La ruta `/propuesta` queda bajo la responsabilidad de PR #24. PR #25 conserva la regla de no indexación y agrega `/formulario` sin duplicar la página comercial.
 - Las migraciones `20261202140000_link_quotes_to_work_cases.sql` y `20261202160000_quote_email_delivery_tracking.sql` también se retiraron de PR #25; esas capacidades quedan aplazadas, no se aplican parcialmente.
 
 ### Orden de migraciones después de la separación
 
 La secuencia restante queda ordenada cronológicamente al integrar ambas PR:
 
-1. `20261202080000_safe_team_deactivation_and_invitation_recovery.sql` (PR #25)
+1. `20261202080000_safe_team_deactivation_and_invitation_recovery.sql` (prerrequisito compartido entre PR #24 y PR #25)
 2. `20261202090000` a `20261202090500` (flujo comercial, PR #24)
 3. `20261202120000_unified_work_cases_and_discovery_forms.sql` (PR #25)
 4. `20261202130000_project_requirements_and_deliverables.sql` (PR #25)
@@ -317,10 +319,15 @@ La secuencia restante queda ordenada cronológicamente al integrar ambas PR:
 
 Las migraciones core de PR #25 no dependen de `crm_quotes`. La migración de vinculación presupuesto-expediente y el seguimiento avanzado de correo ya no forman parte del conjunto. No se debe renumerar la secuencia restante ni aplicar nada a producción hasta validar SQL/RLS en PostgreSQL aislado y comparar el historial remoto de Supabase.
 
-### Estado de verificación
+### Auditoría técnica y estado de verificación
 
-- Separación de componentes comerciales y operativos aplicada en ambas ramas.
+- Separación aplicada y PR #25 apilada sobre PR #24; el diff de PR #25 contiene únicamente los cambios operativos.
 - Gestión histórica de presupuestos conservada en `CRMPage.tsx`.
-- Endpoints comerciales consolidados en PR #24 para respetar el límite gratuito de Vercel.
-- Pendiente CI de ambas ramas y comprobación final del diff/merge-base.
-- No se ha modificado la base de datos, no se ha fusionado ninguna PR y no se ha desplegado a producción.
+- Endpoints comerciales consolidados en PR #24; el árbol combinado contiene exactamente 12 funciones serverless.
+- Revisión estática SQL/RLS: las funciones `SECURITY DEFINER` de triggers tienen `search_path` fijo y permisos de ejecución restringidos; los helpers privados de rol se conceden a `authenticated` y `service_role`.
+- La inmutabilidad de respuestas de descubrimiento comprueba tanto el envío anterior como el destino al actualizar una respuesta, evitando mover respuestas fuera de un formulario ya enviado.
+- El trigger de oportunidades evita asociar un mismo proyecto a dos expedientes y provocar una violación de la restricción única.
+- CI de PR #24 aprobado; CI de la rama combinada de PR #25 en ejecución al actualizar esta nota.
+- La consulta de Supabase fue solo de lectura. Ninguna migración nueva se aplicó y no se modificó información de producción.
+- Los previews READY existentes corresponden a commits anteriores a la integración actual; no se consideran evidencia de validación de la versión actual. No se creó otro deployment por el límite diario gratuito de Vercel.
+- No se ha fusionado a `main` ni se ha desplegado a producción. La validación en PostgreSQL aislado, preview vigente, E2E y revisión visual siguen pendientes.
