@@ -3,11 +3,11 @@
   "outputDirectory": "dist",
   "rewrites": [
     {
-      "source": "/api/quote",
+      "source": "/api/quote-decision",
       "destination": "/api/quotes"
     },
     {
-      "source": "/api/quote-decision",
+      "source": "/api/quote",
       "destination": "/api/quotes"
     },
     {
