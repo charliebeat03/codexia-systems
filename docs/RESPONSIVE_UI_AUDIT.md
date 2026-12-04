@@ -159,3 +159,12 @@ Fecha de revisión: 4 dic 2026.
 - La inspección de esta pasada es estática sobre JSX/CSS, no equivale a aprobación visual en dispositivos.
 - Matriz pendiente cuando exista una preview gratuita y accesible: 320, 360, 375, 390, 430, 768, 900, 1024, 1280, 1366, 1600 y 1920 px.
 - No publicar hasta que la preview pueda inspeccionarse o se complete una alternativa gratuita de prueba visual.
+
+## Estado actualizado de la auditoría (4 dic 2026, tras la integración)
+
+- La cabecera privada conserva la corrección CSS: en móvil usa un espacio de 6 px entre bloque de identidad y acciones, reduce el padding superior a 14 px y organiza el distintivo de rol en una fila completa. CRM y cerrar sesión ocupan dos columnas; en cuentas cliente, cerrar sesión ocupa la fila completa.
+- La inspección estática confirma que las reglas finales para 320–680 px prevalecen sobre los ajustes anteriores y que la cabecera tablet (681–900 px) pasa a una composición vertical.
+- La rama combinada pasó Verify application y las pruebas de migración en PostgreSQL 17. Esto valida build, sintaxis y comportamiento de base de datos, no el renderizado real del navegador.
+- Los previews READY disponibles pertenecen a commits anteriores a la integración actual. El check de Vercel no pudo crear un preview nuevo por el límite diario gratuito de deployments.
+- Por tanto, la corrección de cabecera sigue **pendiente de aprobación visual**. No se marcará como terminada hasta inspeccionar la preview vigente en 320, 360, 375, 390, 430, 768, 900, 1024, 1280, 1366, 1600 y 1920 px.
+- No se ha desplegado a producción. Mantener el área privada y el CRM en esta rama hasta completar la prueba visual, teclado, orientación y zoom.
