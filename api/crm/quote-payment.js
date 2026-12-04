@@ -18,6 +18,8 @@ export default async function handler(req,res){
  let body;try{body=typeof req.body==='string'?JSON.parse(req.body):(req.body||{})}catch{return res.status(400).json({error:'Solicitud no válida.'})}
  const quoteId=clean(body.quoteId,64),amount=Number(body.amount)
  if(!uuid.test(quoteId)||!Number.isFinite(amount)||amount<=0)return res.status(400).json({error:'Indica un presupuesto y un importe válido.'})
+ const {data:quote,error:quoteError}=await db.from('crm_quotes').select('id,quote_number,work_case_id').eq('id',quoteId).maybeSingle()
+ if(quoteError||!quote)return res.status(404).json({error:'No se encontró el presupuesto.'})
  const {data,error}=await db.rpc('crm_record_quote_payment',{
   p_quote_id:quoteId,p_amount:amount,p_payment_method:clean(body.method,80),
   p_reference:clean(body.reference,160),p_notes:clean(body.notes,1000),p_actor_id:auth.user.id
@@ -29,5 +31,6 @@ export default async function handler(req,res){
   if(msg.includes('PAYMENT_EXCEEDS_BALANCE'))return res.status(422).json({error:'El importe supera el saldo pendiente. Actualiza el CRM y vuelve a comprobarlo.'})
   return res.status(500).json({error:'No se pudo registrar el pago confirmado.'})
  }
+ if(quote.work_case_id) await db.from('work_case_events').insert({case_id:quote.work_case_id,actor_id:auth.user.id,event_type:'quote_payment_recorded',summary:data.payment_status==='paid'?'Se registró el pago completo de la propuesta #'+quote.quote_number+'.':'Se registró un pago parcial de la propuesta #'+quote.quote_number+'.',metadata:{quote_id:quote.id,amount,payment_status:data.payment_status}})
  return res.status(200).json({ok:true,paymentStatus:data.payment_status,totalPaid:data.total_paid,balance:data.balance,message:data.payment_status==='paid'?'Pago completo registrado como confirmado.':'Pago parcial registrado como confirmado.'})
 }
