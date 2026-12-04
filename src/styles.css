@@ -357,3 +357,14 @@
     white-space: nowrap;
   }
 }
+
+/* Revisión de formularios y respuestas del expediente. */
+.discovery-review-list{min-width:0;overflow:hidden}
+.discovery-response-card{align-items:flex-start}
+.discovery-response-card>div{width:100%;min-width:0}
+.discovery-response-answers{display:grid;gap:10px;margin-top:14px}
+.discovery-response-answers>div{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:rgba(100,130,150,.06);min-width:0}
+.discovery-response-answers strong{overflow-wrap:anywhere}
+.discovery-response-answers p{margin:5px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
+.discovery-response-card a{color:var(--accent,#16856b);text-decoration:underline}
+@media(max-width:680px){.discovery-response-card{padding:14px}.discovery-response-answers{gap:8px}}
