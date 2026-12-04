@@ -42,6 +42,8 @@ export default async function handler(req, res) {
   const { data: workCase, error: caseError } = await db.from('work_cases').select('id,title,status,project_id,client_id,created_at').eq('id', caseId).maybeSingle()
   if (caseError) return send(res, 502, { error: 'No se pudo consultar el expediente.' })
   if (!workCase) return send(res, 404, { error: 'No se encontró el expediente.' })
+  const { data: events, error: eventsError } = await db.from('work_case_events').select('id,event_type,summary,metadata,created_at,actor_id').eq('case_id',caseId).order('created_at', { ascending: false }).limit(200)
+  if (eventsError) return send(res, 502, { error: 'No se pudo cargar el historial del expediente.' })
   const { data: forms, error: formsError } = await db.from('discovery_forms').select('id,title,status,current_version,created_at,updated_at').eq('case_id', caseId).order('created_at', { ascending: false })
   if (formsError) return send(res, 502, { error: 'No se pudieron consultar los formularios.' })
   const { data: submissions, error: submissionsError } = await db.from('discovery_submissions').select('id,form_link_id,status,respondent_name,respondent_email,submitted_at,created_at,updated_at').eq('case_id', caseId).order('created_at', { ascending: false })
@@ -79,7 +81,7 @@ export default async function handler(req, res) {
     return { ...document, downloadUrl: error ? null : data?.signedUrl || null }
   }))
   return send(res, 200, {
-    workCase, forms: forms || [],
+    workCase, events: events || [], forms: forms || [],
     submissions: (submissions || []).map(submission => ({
       ...submission,
       answers: answers.filter(answer => answer.submission_id === submission.id),
