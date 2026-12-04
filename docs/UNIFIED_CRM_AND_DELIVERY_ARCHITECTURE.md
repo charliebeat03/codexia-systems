@@ -329,6 +329,7 @@ Las migraciones core de PR #25 no dependen de `crm_quotes`. La migración de vin
 - La inmutabilidad de respuestas de descubrimiento comprueba tanto el envío anterior como el destino al actualizar una respuesta, evitando mover respuestas fuera de un formulario ya enviado.
 - El trigger de oportunidades evita asociar un mismo proyecto a dos expedientes y provocar una violación de la restricción única.
 - CI de PR #24 aprobado (run #303) y CI de la rama combinada de PR #25 aprobado (run #305), incluyendo build, pruebas unitarias, sintaxis de API y migraciones en PostgreSQL 17.
+- El proveedor de autenticación comprueba `profiles.is_active` al iniciar o renovar sesión y cierra la sesión local si detecta una cuenta desactivada; API y RLS siguen siendo la autoridad de acceso.
 - La consulta de Supabase fue solo de lectura. Ninguna migración nueva se aplicó y no se modificó información de producción.
 - Los previews READY existentes corresponden a commits anteriores a la integración actual; no se consideran evidencia de validación de la versión actual. No se creó otro deployment por el límite diario gratuito de Vercel.
 - No se ha fusionado a `main` ni se ha desplegado a producción. Sigue pendiente un preview vigente para E2E y revisión visual; el check de Vercel está limitado temporalmente por la cuota diaria gratuita. La prueba aislada no sustituye la revisión final del historial remoto antes de aplicar migraciones.
