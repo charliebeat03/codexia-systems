@@ -60,11 +60,21 @@ export default async function handler(req, res) {
     const acceptance = customId.match(/^lead-acceptance:([0-9a-f-]{36})$/i)
     const reversal = customId.match(/^lead-reversal:([0-9a-f-]{36})$/i)
     const invitationMatch = customId.match(/^account-invitation:([0-9a-f-]{36})$/i)
+    const discoveryFormMatch = customId.match(/^discovery-form:([0-9a-f-]{36})$/i)
     const legacyLeadId = customId.match(/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i)
 
     if (invitationMatch) {
       const result = await admin.from('account_invitations').update({ email_status: status, email_event_at: Number.isFinite(eventAt) && eventAt > 0 ? new Date(eventAt * 1000).toISOString() : new Date().toISOString(), email_detail: detail }).eq('id', invitationMatch[1])
       if (result.error) { console.error('[mailjet-events] Invitation event persistence failed:', result.error.code || 'unknown'); return res.status(500).json({ error: 'Could not persist event' }) }
+      processed += 1; continue
+    }
+    if (discoveryFormMatch) {
+      const result = await admin.from('discovery_form_links').update({
+        email_status: status,
+        email_event_at: Number.isFinite(eventAt) && eventAt > 0 ? new Date(eventAt * 1000).toISOString() : new Date().toISOString(),
+        email_detail: detail,
+      }).eq('id', discoveryFormMatch[1])
+      if (result.error) { console.error('[mailjet-events] Discovery form event persistence failed:', result.error.code || 'unknown'); return res.status(500).json({ error: 'Could not persist event' }) }
       processed += 1; continue
     }
     if (acceptance) query = admin.from('leads').update(updateFor('acceptance')).eq('id', acceptance[1])

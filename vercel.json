@@ -19,6 +19,22 @@
       "destination": "/api/crm/quotes"
     },
     {
+      "source": "/api/discovery/forms",
+      "destination": "/api/discovery?action=forms"
+    },
+    {
+      "source": "/api/discovery/respond",
+      "destination": "/api/discovery?action=respond"
+    },
+    {
+      "source": "/api/discovery/review",
+      "destination": "/api/discovery?action=review"
+    },
+    {
+      "source": "/api/discovery/upload",
+      "destination": "/api/discovery?action=upload"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

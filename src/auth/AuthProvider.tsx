@@ -28,6 +28,20 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => { alive = false; listener.subscription.unsubscribe() }
   }, [])
 
+  useEffect(() => {
+    const client = supabase
+    const userId = session?.user?.id
+    if (!client || !userId) return
+    let alive = true
+    const verifyAccountStatus = async () => {
+      const { data, error } = await client.from('profiles').select('is_active').eq('id', userId).maybeSingle()
+      if (!alive || error || data?.is_active !== false) return
+      await client.auth.signOut({ scope: 'local' })
+    }
+    void verifyAccountStatus()
+    return () => { alive = false }
+  }, [session?.user?.id, session?.access_token])
+
   const value = useMemo<AuthValue>(() => ({
     session,
     user: session?.user ?? null,

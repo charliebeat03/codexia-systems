@@ -17,10 +17,10 @@ export type Database = {
         Relationships: [{ foreignKeyName: 'leads_assigned_to_fkey'; columns: ['assigned_to']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] }]
       }
       profiles: {
-        Row: { id: string; email: string; display_name: string; role: string; created_at: string; updated_at: string }
-        Insert: { id: string; email?: string; display_name?: string; role?: string; created_at?: string; updated_at?: string }
-        Update: { id?: string; email?: string; display_name?: string; role?: string; created_at?: string; updated_at?: string }
-        Relationships: []
+        Row: { id: string; email: string; display_name: string; role: string; is_active: boolean; deactivated_at: string | null; deactivated_by: string | null; created_at: string; updated_at: string }
+        Insert: { id: string; email?: string; display_name?: string; role?: string; is_active?: boolean; deactivated_at?: string | null; deactivated_by?: string | null; created_at?: string; updated_at?: string }
+        Update: { id?: string; email?: string; display_name?: string; role?: string; is_active?: boolean; deactivated_at?: string | null; deactivated_by?: string | null; created_at?: string; updated_at?: string }
+        Relationships: [{ foreignKeyName: 'profiles_deactivated_by_fkey'; columns: ['deactivated_by']; isOneToOne: false; referencedRelation: 'profiles'; referencedColumns: ['id'] }]
       }
       project_documents: {
         Row: { id: string; project_id: string; uploaded_by: string | null; storage_path: string; file_name: string; content_type: string | null; visibility: string; created_at: string }

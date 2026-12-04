@@ -20,7 +20,7 @@ type LeadHistory = { id:string; lead_id:string; from_status:string|null; to_stat
 
 const tabs = [
   {id:'overview',label:'Resumen',icon:BriefcaseBusiness},
-  {id:'leads',label:'Consultas',icon:Users},
+  {id:'leads',label:'Solicitudes',icon:Users},
   {id:'contacts',label:'Contactos',icon:ContactRound},
   {id:'opportunities',label:'Oportunidades',icon:BadgeDollarSign},
   {id:'tasks',label:'Tareas',icon:ClipboardList},
@@ -39,9 +39,9 @@ export default function CRMPage() {
   const staff = isStaffRole(role)
   const admin = isAdminRole(role)
   const owner = role === 'owner'
-  const [tab,setTab] = useState<Tab>('overview')
+  const [tab,setTab] = useState<Tab>('leads')
   useEffect(() => {
-    const initialState = { ...(window.history.state || {}), codexiaCrm: true, crmTab: 'overview' }
+    const initialState = { ...(window.history.state || {}), codexiaCrm: true, crmTab: 'leads' }
     window.history.pushState(initialState, '', window.location.href)
     const handleBack = (event: PopStateEvent) => {
       if (event.state?.codexiaCrm) setTab((event.state.crmTab as Tab) || 'overview')
@@ -391,7 +391,7 @@ export default function CRMPage() {
     <div className="crm-topline"><Link to="/panel" className="crm-back"><ArrowLeft size={15}/> Volver al espacio privado</Link><span><ShieldCheck size={15}/> Área interna de Codexia</span></div>
     <div className="crm-heading"><div><div className="section-kicker">CODEXIA SYSTEMS / GESTIÓN COMERCIAL</div><h1>CRM <em>central.</em></h1><p>Contactos, oportunidades, seguimiento, presupuestos y catálogo de servicios en un solo lugar.</p></div><button className="crm-button secondary" onClick={()=>void load()} disabled={busy}><RefreshCw size={16}/> Actualizar</button></div>
     <div className="crm-role-note"><ShieldCheck size={16}/><span>Sesión: <strong>{role==='owner'?'Propietario':role==='admin'?'Administrador':'Equipo'}</strong>. {owner?'Control total del catálogo y la configuración comercial.':admin?'Gestión comercial y operativa.':'Acceso de consulta.'}</span></div>
-    <nav className="crm-tabs" aria-label="Secciones del CRM">{tabs.map(({id,label,icon:Icon})=><button type="button" key={id} aria-pressed={tab===id} className={tab===id?'active':''} onClick={()=>{navigateTab(id);setShowForm(false);setError('');setNotice('')}}><Icon size={16}/>{label}</button>)}</nav>
+    <nav className="crm-tabs" aria-label="Secciones del CRM">{tabs.filter(item=>item.id==='leads'||item.id==='quotes'||(item.id==='services'&&admin)).map(({id,label,icon:Icon})=><button type="button" key={id} aria-pressed={tab===id} className={tab===id?'active':''} onClick={()=>{navigateTab(id);setShowForm(false);setError('');setNotice('')}}><Icon size={16}/>{label}</button>)}</nav>
     {error&&<div className="crm-alert error" role="alert" aria-live="assertive"><CircleAlert size={17}/>{error}</div>}
     {notice&&<div className="crm-alert success" role="status" aria-live="polite"><Check size={17}/>{notice}</div>}
     {tab==='overview'&&<section className="crm-content">

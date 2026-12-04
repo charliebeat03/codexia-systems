@@ -1,55 +1,79 @@
 # Flujo de invitaciones de cuentas
 
 ## Estados
-- `pending`: se envió el correo, pero no existe todavía una cuenta Auth ni un perfil.
-- `processing`: el servidor está registrando una decisión. Evita que aceptar y rechazar se procesen simultáneamente.
-- `accepted`: se creó la cuenta, se asignó el rol desde el servidor y se envió el enlace de configuración de contraseña.
-- `rejected`: la persona rechazó la invitación. No se crea ninguna cuenta.
-- `expired`: vencieron los siete días sin respuesta.
-- `revoked`: estado reservado para una revocación administrativa futura.
+- `pending`: invitación válida y esperando decisión.
+- `processing`: el servidor reclamó la invitación para completar una decisión; evita aceptar/rechazar simultáneamente.
+- `accepted`: cuenta Auth y perfil creados después de que la persona haya enviado su contraseña.
+- `rejected`: la persona rechazó; no se crea cuenta.
+- `expired`: venció el enlace.
+- `revoked`: el propietario renovó la invitación o la revocó; el token anterior deja de servir.
 
-## Envío y aceptación
-1. Un administrador autorizado registra nombre, correo y rol.
-2. Se guarda un token aleatorio de alta entropía, almacenando únicamente su hash.
-3. Mailjet envía un correo con enlaces independientes de aceptación y rechazo. Los enlaces solo muestran una pantalla de confirmación; no ejecutan la decisión mediante una simple petición GET.
-4. La aceptación reclama atómicamente la invitación y crea la cuenta Auth, con rol en `app_metadata`. El trigger de perfiles crea el perfil y el backend sincroniza el rol.
-5. Se genera un enlace de recuperación de un solo uso para que el usuario establezca su contraseña. Nunca se envía una contraseña permanente en texto claro.
-6. La invitación pasa a `accepted` y el panel refleja el estado.
+## Flujo de aceptación
+1. El propietario/admin autorizado envía una invitación.
+2. Se guarda un token aleatorio de alta entropía; solo se almacena su hash.
+3. El correo contiene enlaces de aceptación y rechazo.
+4. Al abrir el enlace, la interfaz consulta el estado sin ejecutar una decisión por GET.
+5. Al aceptar, la persona configura y confirma su contraseña en esa misma pantalla.
+6. El servidor reclama la invitación atómicamente, comprueba que no exista ya una cuenta, crea Auth con el password elegido y rol en `app_metadata`, crea/sincroniza el perfil y, si es cliente, vincula los proyectos aceptados que todavía no tienen propietario.
+7. La invitación se marca como aceptada solo después de completar los pasos anteriores.
+8. El navegador inicia sesión con esas credenciales y redirige al área privada `/panel`.
+9. No se envía un segundo correo de configuración de contraseña.
 
-## Rechazo y notificación
-- El rechazo actualiza la invitación a `rejected` sin crear una fila en Auth ni en `profiles`.
-- Se registra una actividad dirigida al usuario que invitó.
-- El portal actualiza los estados periódicamente y muestra una notificación cuando detecta un nuevo rechazo.
-- Las invitaciones se muestran en una lista separada de los usuarios reales.
+## Rechazo
+- La persona confirma el rechazo desde la pantalla abierta por el enlace.
+- El servidor marca la invitación como rechazada y registra actividad.
+- Se muestra una confirmación clara: «La invitación ha sido rechazada correctamente. Ya puedes cerrar esta pestaña».
+- No se crea usuario Auth ni perfil.
 
-## Mensajes por rol
-- Cliente: explica el acceso al área privada, proyectos, avances y documentos.
-- Equipo: explica la colaboración y herramientas internas.
-- Administrador: explica los permisos elevados para gestionar usuarios y operaciones.
+## Renovación y conflictos históricos
+- Antes de crear una invitación nueva, el backend busca invitaciones `pending`/`processing` para el correo.
+- Una invitación pendiente previa se invalida como `revoked` y su token se sustituye por un hash aleatorio no utilizable.
+- Una invitación expirada pasa a `expired`.
+- Si otra operación está en `processing`, se evita emitir otra invitación hasta resolverla.
+- Si una aceptación queda interrumpida después de crear Auth, la recuperación comprueba el `invitation_id` en `app_metadata`, repara el perfil y vuelve a intentar la vinculación de proyectos antes de cerrar la invitación.
+- La vinculación de proyectos aceptados es idempotente: solo asigna proyectos sin `client_id`.
+- Si falla el cierre final de la invitación, se revierten los vínculos provisionales, el perfil y el usuario Auth antes de restaurar la invitación. Si la compensación también falla, se solicita revisión manual y no se recomienda reenviar el correo.
+- El índice único parcial `account_invitations_one_pending_email_idx` garantiza que no haya dos invitaciones pendientes/procesándose para el mismo correo.
+- Si ya existe una cuenta Auth, se impide crear otra invitación y se orienta a cambiar rol o recuperar acceso.
+- Los registros históricos aceptados/rechazados/revocados se conservan para auditoría.
+- Un error Mailjet `bounced`, `blocked`, `spam` o `deferred` no equivale a conflicto de base de datos. Se muestran como estados distintos y no se declara entregado un mensaje solo porque el proveedor acepte la solicitud.
 
-## Contraseña
-El identificador de acceso es el correo electrónico. El usuario crea su propia contraseña mediante un enlace temporal. Puede cambiarla desde «Seguridad de mi cuenta» en el portal y utilizar el flujo de recuperación de acceso.
+## Roles
+- Cliente: acceso a sus proyectos, avances y documentos compartidos.
+- Equipo: colaboración operativa según asignaciones.
+- Administrador: gestión interna con permisos elevados.
+- Solo el propietario puede invitar administradores y modificar roles administrativos.
 
-## Configuración requerida
-- `SUPABASE_URL` y `SUPABASE_SECRET_KEY` (o la variable heredada `SUPABASE_SERVICE_ROLE_KEY`) solo en backend.
-- `PUBLIC_SITE_URL` con el dominio HTTPS público.
+## Seguridad
+- La decisión no se procesa por GET.
+- Token de un solo uso, hash en reposo, expiración de siete días y revocación al renovar.
+- Las operaciones sensibles se ejecutan en backend con credenciales de servidor.
+- El rol de autorización se establece en `app_metadata.role`; nunca confiar en `user_metadata`.
+- Si la creación de Auth, perfil o vinculación de proyectos falla, se intenta revertir el alta y se restaura la invitación para permitir reintento seguro.
+- La recuperación de una operación interrumpida no crea un segundo usuario y vuelve a comprobar los proyectos aceptados pendientes.
+
+## Variables requeridas
+- `SUPABASE_URL` y `SUPABASE_SECRET_KEY` (o `SUPABASE_SERVICE_ROLE_KEY`) solo en backend.
+- `PUBLIC_SITE_URL` con dominio HTTPS.
 - `MAILJET_API_KEY`, `MAILJET_SECRET_KEY` y `CONTACT_FROM_EMAIL`.
-- Aplicar la migración `20261201203247_secure_account_invitations.sql`.
+- Webhook Mailjet con `MAILJET_EVENT_TOKEN`.
 
-## Pruebas manuales pendientes
-- Invitar un cliente, un miembro de equipo y un administrador (este último solo desde owner).
-- Verificar que ninguno aparece en Usuarios antes de aceptar.
-- Rechazar una invitación y confirmar que no existe usuario Auth ni perfil; verificar notificación del invitador.
-- Aceptar una invitación y comprobar creación de cuenta, rol, perfil y correo de creación de contraseña.
-- Confirmar que el enlace caduca, no se reutiliza y no permite aceptar y rechazar simultáneamente.
-- Cambiar contraseña desde el portal y recuperar acceso desde el formulario de acceso.
-- Verificar que los correos y sus enlaces funcionan en producción, no solo que Mailjet acepte el envío.
+## Pruebas obligatorias
+- Invitar team/admin, rechazar y comprobar que no existe usuario Auth/perfil.
+- Aceptar y crear contraseña en el mismo flujo, comprobar login automático y redirección a `/panel`.
+- Reutilizar token y comprobar rechazo.
+- Reenviar a un correo con invitación pendiente y comprobar revocación del enlace anterior.
+- Reinvitar después de rechazo, vencimiento, baja o eliminación de cuenta.
+- Simular Mailjet failed/bounced y comprobar que el estado no se confunde con el estado comercial.
+- Intentar dos aceptaciones simultáneas y aceptar/rechazar concurrentemente.
+- Simular interrupción después de crear Auth y comprobar que la recuperación repara perfil y proyectos sin duplicar cuenta.
+- Simular fallo al marcar la invitación como aceptada y comprobar que se eliminan los vínculos provisionales, perfil y usuario Auth; verificar también que un fallo de compensación exige revisión manual.
+- Verificar que la invitación no crea cuenta antes de enviar contraseña.
 
+## Baja de cuentas y sesiones existentes
 
-# Seguimiento de correo de invitaciones
-
-Las invitaciones registran el estado del intento de correo y los eventos de Mailjet en `account_invitations`. Se distingue el envío aceptado por Mailjet de la entrega confirmada al servidor destinatario. Los eventos webhook se asocian mediante `CustomID=account-invitation:<UUID>`, nunca con el token secreto del enlace.
-
-Estados de correo: `not_attempted`, `sent`, `sent_to_recipient_server`, `delivered`, `failed`, `bounced`, `blocked`, `spam`, `deferred`. `delivered` significa que Mailjet registró la entrega al servidor destinatario, no garantiza la bandeja de entrada.
-
-Un fallo de envío conserva el registro de invitación para que no se pierda el diagnóstico. El panel muestra el estado y detalle.
+- `profiles.is_active` es la fuente de verdad para permitir operaciones de equipo. Los helpers privados `is_active_account`, `is_staff`, `is_admin` e `is_owner` incorporan ese estado a las políticas RLS.
+- Los endpoints privilegiados que usan service role comprueban también el perfil del actor; no basta con que el JWT conserve `app_metadata.role`.
+- La baja bloquea la cuenta en Auth y revoca sesiones globales. El proveedor de autenticación del cliente comprueba `profiles.is_active` al iniciar o renovar sesión y cierra la sesión local si detecta una cuenta desactivada.
+- La comprobación estática de regresión cubre las rutas de administración, decisiones CRM, respuestas, invitaciones, presupuestos, formularios y sincronización GitHub.
+- La reactivación vuelve a habilitar el perfil y Auth, pero requiere iniciar sesión de nuevo.

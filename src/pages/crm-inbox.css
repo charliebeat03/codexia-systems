@@ -121,3 +121,18 @@
 .crm-inbox-retry:disabled { opacity:.5; cursor:wait; }
 
 .crm-inbox-schema-note { margin: 8px 0; padding: 10px 12px; border: 1px solid rgba(211,151,63,.25); border-radius: 9px; background: rgba(211,151,63,.1); color: #f0d19a; font-size: .76rem; line-height: 1.5; }
+
+
+/* Keep the notification drawer usable on narrow Android screens. */
+.crm-inbox-root,.crm-inbox-panel{min-width:0;max-width:calc(100vw - 20px)}
+.crm-inbox-panel{box-sizing:border-box}
+.crm-inbox-panel button,.crm-inbox-panel input,.crm-inbox-panel textarea{max-width:100%;min-width:0;box-sizing:border-box}
+.crm-inbox-panel :focus-visible{outline:2px solid var(--accent,#16856b);outline-offset:3px}
+@media(max-width:380px){
+ .crm-inbox-root{right:10px;bottom:calc(10px + env(safe-area-inset-bottom))}
+ .crm-inbox-panel{right:-2px;width:calc(100vw - 20px);max-height:calc(100dvh - 86px - env(safe-area-inset-bottom))}
+ .crm-inbox-panel>header{padding:13px}
+ .crm-inbox-list,.crm-inbox-compose{padding:10px}
+ .crm-inbox-item,.crm-inbox-lead{padding:11px 5px}
+}
+@media(prefers-reduced-motion:reduce){.crm-inbox-panel *{scroll-behavior:auto!important;transition:none!important}}

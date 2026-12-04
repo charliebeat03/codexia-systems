@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import handler, { canModifyUserRole, isProtectedOwnerAccount } from '../api/admin/users.js'
+import handler, { canDeactivateUser, canModifyUserRole, isProtectedOwnerAccount } from '../api/admin/users.js'
 
 function createResponse() {
   return {
@@ -40,4 +40,14 @@ test('only the owner can modify another administrator role', () => {
   assert.equal(canModifyUserRole('admin', 'client'), true)
   assert.equal(canModifyUserRole('owner', 'admin'), true)
   assert.equal(canModifyUserRole('owner', 'owner'), false)
+})
+
+test('only the owner can deactivate administrators and team members', () => {
+  assert.equal(canDeactivateUser('admin', 'admin'), false)
+  assert.equal(canDeactivateUser('admin', 'team'), false)
+  assert.equal(canDeactivateUser('owner', 'admin'), true)
+  assert.equal(canDeactivateUser('owner', 'team'), true)
+  assert.equal(canDeactivateUser('owner', 'client'), true)
+  assert.equal(canDeactivateUser('admin', 'client'), true)
+  assert.equal(canDeactivateUser('owner', 'owner'), false)
 })

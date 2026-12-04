@@ -139,6 +139,8 @@ export default async function handler(req, res) {
   if (!admin) return res.status(503).json({ error: 'El servicio CRM no está configurado.' })
   const { data: authData, error: authError } = await admin.auth.getUser(token)
   if (authError || !authData.user) return res.status(401).json({ error: 'La sesión no es válida o ha caducado.' })
+  const { data: actorProfile, error: actorProfileError } = await admin.from('profiles').select('is_active').eq('id', authData.user.id).maybeSingle()
+  if (actorProfileError || actorProfile?.is_active !== true) return res.status(403).json({ error: 'La cuenta no está activa.' })
   const role = authData.user.app_metadata?.role
   if (role !== 'owner' && role !== 'admin') return res.status(403).json({ error: 'Solo el propietario o un administrador puede gestionar el ciclo de vida de las solicitudes.' })
 
