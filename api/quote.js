@@ -81,6 +81,7 @@ export default async function handler(req,res) {
     if(updateError)return response(res,500,{error:'El correo salió y el enlace ya está activo, pero no se pudo actualizar el registro de envío. Revisa el presupuesto antes de reenviar.'})
     await db.from('crm_quotes').update({email_status:'accepted_by_mailjet'}).eq('id',quote.id).eq('email_custom_id',customId).eq('email_status','sending')
     await db.from('activity_log').insert({actor_id:auth.user.id,entity_type:'quote',entity_id:quote.id,action:'quote_sent_to_customer',summary:'Presupuesto #'+quote.quote_number+' versión '+versionNumber+' enviado a '+contact.email+'.'})
+    if(quote.work_case_id) await db.from('work_case_events').insert({case_id:quote.work_case_id,actor_id:auth.user.id,event_type:'quote_sent',summary:'Se envió la propuesta #'+quote.quote_number+' versión '+versionNumber+'.',metadata:{quote_id:quote.id,version:versionNumber,email_status:'accepted_by_mailjet'}})
     return response(res,200,{ok:true,message:'Presupuesto enviado. El cliente recibió un enlace privado para revisar y responder.'})
   }
 
