@@ -108,5 +108,7 @@ export default async function handler(req,res){
       updated+=1
     }
   }catch(error){return send(res,502,{error:error instanceof Error?error.message:'No se pudo consultar GitHub.',updated})}
+  const {data:workCase}=await db.from('work_cases').select('id').eq('project_id',projectId).maybeSingle()
+  if(workCase) await db.from('work_case_events').insert({case_id:workCase.id,actor_id:auth.user.id,event_type:'github_signals_synced',summary:'Se actualizaron las señales de Issues, Pull Requests, Milestones y Releases.',metadata:{project_id:projectId,updated}})
   return send(res,200,{ok:true,checkedAt,updated,repo:project.github_repo_url,message:'Se actualizaron las señales de GitHub. Los estados de entrega no se modificaron automáticamente.'})
 }
