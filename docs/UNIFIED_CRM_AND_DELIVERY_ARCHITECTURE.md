@@ -268,3 +268,14 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - El token se lee exclusivamente desde la variable secreta GITHUB_TOKEN del servidor Vercel. No se solicita ni se expone al navegador.
 - Las señales se guardan como snapshot en project_deliverables.github_signals y se muestran en el portal.
 - La sincronización es de solo lectura: no cambia el estado de los entregables, no crea tareas y no usa cantidad de commits o líneas de código como progreso.
+
+
+### Compatibilidad con Vercel Hobby sin costes
+- Vercel Hobby admite un máximo de 12 funciones serverless por deployment. La implementación consolida endpoints para respetar ese límite sin subir de plan.
+- /api/quote y /api/quote-decision se enrutan a una única función /api/quotes, diferenciada por el parámetro handler.
+- /api/crm/quote-decision y /api/crm/quote-payment se enrutan a /api/crm/quotes.
+- /api/discovery/forms, /respond, /review y /upload comparten la función catch-all /api/discovery/[...action].
+- Los handlers se mantienen como módulos internos fuera de api/, para que Vercel no los cuente como funciones independientes.
+- vercel.json conserva las URLs públicas existentes mediante rewrites explícitos antes del fallback SPA.
+- Inventario resultante: 12 funciones serverless. No requiere Pro ni otro gasto adicional.
+- Antes de publicar se debe confirmar que Vercel acepta las rutas catch-all y los rewrites en una preview READY, y probar cada endpoint.
