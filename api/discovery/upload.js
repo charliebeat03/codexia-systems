@@ -37,10 +37,23 @@ function findQuestion(schema, questionId) {
 }
 
 function safeExtension(name, mime) {
-  const known = { 'application/pdf':'pdf','image/jpeg':'jpg','image/png':'png','image/webp':'webp','text/plain':'txt','application/zip':'zip' }
+  const allowedByType = { 'application/pdf':['pdf'], 'image/jpeg':['jpg','jpeg'], 'image/png':['png'], 'image/webp':['webp'], 'text/plain':['txt'], 'application/zip':['zip'] }
   const extension = String(name).split('.').pop()?.toLowerCase()
-  const allowed = new Set(['pdf','jpg','jpeg','png','webp','txt','zip'])
-  return allowed.has(extension) ? extension : known[mime]
+  const compatible = allowedByType[mime] || []
+  return compatible.includes(extension) ? extension : (String(name).includes('.') ? null : compatible[0] || null)
+}
+
+function validFileSignature(buffer, mime) {
+  if (mime === 'application/pdf') return buffer.subarray(0, 1024).includes(Buffer.from('%PDF-'))
+  if (mime === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+  if (mime === 'image/png') return buffer.subarray(0, 8).equals(Buffer.from([137,80,78,71,13,10,26,10]))
+  if (mime === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii',0,4) === 'RIFF' && buffer.toString('ascii',8,12) === 'WEBP'
+  if (mime === 'application/zip') return buffer.length >= 4 && buffer[0] === 0x50 && buffer[1] === 0x4b && [0x03,0x05,0x07].includes(buffer[2]) && [0x04,0x06,0x08].includes(buffer[3])
+  if (mime === 'text/plain') {
+    try { const value = new TextDecoder('utf-8',{fatal:true}).decode(buffer); return !/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/.test(value) }
+    catch { return false }
+  }
+  return false
 }
 
 export default async function handler(req, res) {
@@ -114,8 +127,8 @@ export default async function handler(req, res) {
     if (!path.startsWith(prefix) || path.slice(prefix.length).includes('/') || !/^[a-f0-9]{36}\.(pdf|jpg|jpeg|png|webp|txt|zip)$/i.test(path.slice(prefix.length))) {
       return send(res, 400, { error: 'La ruta del archivo no es válida.' })
     }
-    if (!fileName || !allowedTypes.has(contentType) || !Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > maxBytes) {
-      return send(res, 422, { error: 'Los datos del archivo no son válidos.' })
+    if (!fileName || !allowedTypes.has(contentType) || safeExtension(fileName,contentType)!==path.slice(path.lastIndexOf('.')+1).toLowerCase() || !Number.isSafeInteger(fileSize) || fileSize <= 0 || fileSize > maxBytes) {
+      return send(res, 422, { error: 'Los datos del archivo no son válidos o su extensión no coincide con el tipo.' })
     }
     const folder = path.slice(0, path.lastIndexOf('/'))
     const objectName = path.slice(path.lastIndexOf('/') + 1)
@@ -127,6 +140,13 @@ export default async function handler(req, res) {
     if (!Number.isSafeInteger(actualSize) || actualSize !== fileSize || actualSize > maxBytes || (actualType && actualType !== contentType)) {
       await db.storage.from(bucket).remove([path])
       return send(res, 422, { error: 'El archivo recibido no coincide con los datos declarados.' })
+    }
+    const { data: fileBlob, error: downloadError } = await db.storage.from(bucket).download(path)
+    if (downloadError || !fileBlob) return send(res, 502, { error: 'No se pudo verificar el archivo subido.' })
+    const fileBuffer = Buffer.from(await fileBlob.arrayBuffer())
+    if (fileBuffer.length !== actualSize || !validFileSignature(fileBuffer, contentType)) {
+      await db.storage.from(bucket).remove([path])
+      return send(res, 422, { error: 'El contenido del archivo no coincide con su formato declarado.' })
     }
     const { data: answerRow, error: answerError } = await db.from('discovery_answers').select('answer').eq('submission_id', submissionId).eq('question_id', questionId).maybeSingle()
     if (answerError) return send(res, 502, { error: 'No se pudo recuperar la lista de archivos.' })
