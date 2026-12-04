@@ -75,7 +75,7 @@ set request.jwt.claim.role = 'service_role';
 
 do $$
 declare
-  project_id uuid;
+  v_project_id uuid;
 begin
   perform public.crm_accept_public_quote(repeat('a',64),'Test Client','client@example.test');
 
@@ -86,9 +86,9 @@ begin
     raise exception 'Quote acceptance must not imply payment';
   end if;
 
-  select id into project_id from public.projects where quote_id='00000000-0000-0000-0000-000000000401';
-  if project_id is null then raise exception 'Accepted quote did not create a project'; end if;
-  if (select client_id from public.projects where id=project_id) <> '00000000-0000-0000-0000-000000000002' then
+  select id into v_project_id from public.projects where quote_id='00000000-0000-0000-0000-000000000401';
+  if v_project_id is null then raise exception 'Accepted quote did not create a project'; end if;
+  if (select client_id from public.projects where id=v_project_id) <> '00000000-0000-0000-0000-000000000002' then
     raise exception 'Accepted project was not assigned to the matching client profile';
   end if;
 
@@ -96,7 +96,7 @@ begin
     if not exists (
       select 1 from public.work_cases
       where lead_id='00000000-0000-0000-0000-000000000201'
-        and project_id=project_id
+        and project_id=v_project_id
         and client_id='00000000-0000-0000-0000-000000000002'
         and status='active'
     ) then
@@ -186,6 +186,21 @@ begin
      or has_table_privilege('authenticated','public.discovery_submissions','SELECT')
      or has_table_privilege('authenticated','public.discovery_answers','SELECT') then
     raise exception 'Private discovery response tables must not be directly readable by authenticated';
+  end if;
+
+  insert into public.crm_contacts(id,contact_type,display_name,email)
+  values ('00000000-0000-0000-0000-000000000102','person','Second Client','second@example.test');
+
+  insert into public.leads(id,name,email,service,details,status,source,contact_id)
+  values ('00000000-0000-0000-0000-000000000202','Second Client','second@example.test','Website','Unique project guard test','new','website','00000000-0000-0000-0000-000000000102');
+
+  insert into public.crm_opportunities(id,contact_id,lead_id,project_id,title,stage,probability,created_by)
+  values ('00000000-0000-0000-0000-000000000302','00000000-0000-0000-0000-000000000102','00000000-0000-0000-0000-000000000202',
+    (select id from public.projects where quote_id='00000000-0000-0000-0000-000000000401'),
+    'Second opportunity','new',10,'00000000-0000-0000-0000-000000000001');
+
+  if (select project_id from public.work_cases where lead_id='00000000-0000-0000-0000-000000000202') is not null then
+    raise exception 'A project already assigned to another case was linked a second time';
   end if;
 
   select id into case_id from public.work_cases where lead_id='00000000-0000-0000-0000-000000000201';
