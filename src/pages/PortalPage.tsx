@@ -10,7 +10,10 @@ import type { TableRow } from '../lib/database.types'
 type Lead = Omit<TableRow<'leads'>, 'status'> & { status: 'new'|'reviewing'|'proposal'|'won'|'closed'|'rejected' }
 type Project = Omit<TableRow<'projects'>, 'status'> & { status: 'planning'|'active'|'paused'|'completed'|'archived' }
 type Profile = { id:string; email:string; display_name:string; role:string; is_active:boolean; deactivated_at:string|null }
-type WorkCase = { id:string; lead_id:string; title:string; status:string; created_at:string }
+type WorkCase = { id:string; lead_id:string; project_id:string|null; client_id:string|null; title:string; status:string; created_at:string }
+type ProjectRequirement = { id:string; case_id:string; project_id:string|null; requirement_type:'functional'|'non_functional'|'business_rule'|'constraint'; title:string; description:string; acceptance_criteria:string; priority:string; status:'not_started'|'in_progress'|'completed'|'blocked'; weight:number; visibility:'internal'|'client'; created_at:string }
+type ProjectDeliverable = { id:string; case_id:string; project_id:string|null; title:string; description:string; status:'planned'|'in_progress'|'review'|'accepted'|'blocked'; weight:number; visibility:'internal'|'client'; due_at:string|null; created_at:string }
+type DeliveryProgress = { project_id:string; calculated_progress:number; tracked_items:number }
 type DiscoveryFormRecord = { id:string; case_id:string; title:string; description:string; status:string; current_version:number; created_at:string; updated_at:string }
 type DiscoveryReview = { workCase:{id:string;title:string;status:string}; submissions:Array<{id:string;status:string;respondent_name:string|null;respondent_email:string|null;submitted_at:string|null;created_at:string;updated_at:string;answers:Array<{question_id:string;question_title?:string;answer:unknown}>;documents:Array<{id:string;file_name:string;content_type:string|null;file_size:number;downloadUrl:string|null}>}>; documents:Array<{id:string;file_name:string;content_type:string|null;file_size:number;downloadUrl:string|null}> }
 type Invitation = { id:string; email:string; display_name:string; role:'client'|'team'|'admin'; status:'pending'|'accepted'|'rejected'|'expired'|'revoked'; created_at:string; expires_at:string; responded_at:string|null; email_status:string; email_attempted_at:string|null; email_event_at:string|null; email_detail:string|null }
@@ -38,6 +41,9 @@ export default function PortalPage() {
   const [invitations,setInvitations] = useState<Invitation[]>([])
   const [updates,setUpdates] = useState<Update[]>([])
   const [documents,setDocuments] = useState<DocumentRow[]>([])
+  const [requirements,setRequirements] = useState<ProjectRequirement[]>([])
+  const [deliverables,setDeliverables] = useState<ProjectDeliverable[]>([])
+  const [deliveryProgress,setDeliveryProgress] = useState<DeliveryProgress[]>([])
   const [selectedProject,setSelectedProject] = useState('')
   const [busy,setBusy] = useState(false)
   const [feedback,setFeedback] = useState('')
@@ -48,6 +54,8 @@ export default function PortalPage() {
   const [showProjectForm,setShowProjectForm] = useState(false)
   const [projectForm,setProjectForm] = useState({name:'',summary:'',client_id:'',target_date:''})
   const [updateForm,setUpdateForm] = useState({title:'',body:'',visibility:'client' as 'client'|'internal'})
+  const [requirementForm,setRequirementForm] = useState({requirement_type:'functional' as ProjectRequirement['requirement_type'],title:'',description:'',acceptance_criteria:'',priority:'normal',weight:'1',visibility:'internal' as 'client'|'internal'})
+  const [deliverableForm,setDeliverableForm] = useState({title:'',description:'',weight:'1',visibility:'client' as 'client'|'internal',due_at:''})
   const [file,setFile] = useState<File|null>(null)
   const [fileVisibility,setFileVisibility] = useState<'client'|'internal'>('client')
   const [inviteForm,setInviteForm] = useState({displayName:'',email:'',role:'client' as 'client'|'team'|'admin'})
