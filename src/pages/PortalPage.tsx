@@ -180,6 +180,7 @@ export default function PortalPage() {
     }
     const {error:saveError}=await (supabase as any).from('projects').update({github_repo_url:value||null}).eq('id',selected.id)
     if(saveError){setError(saveError.message);return}
+    if(selectedCase&&user) await (supabase as any).from('work_case_events').insert({case_id:selectedCase.id,actor_id:user.id,event_type:'github_repository_linked',summary:value?'Se vinculó un repositorio GitHub al proyecto.':'Se quitó el enlace al repositorio GitHub.',metadata:{project_id:selected.id}})
     setFeedback('Repositorio GitHub vinculado al proyecto.')
     await load()
   }
@@ -223,6 +224,7 @@ export default function PortalPage() {
     })
     if(createError){setError(createError.message);setBusy(false);return}
     setRequirementForm({requirement_type:'functional',title:'',description:'',acceptance_criteria:'',priority:'normal',weight:'1',visibility:'internal'})
+    await (supabase as any).from('work_case_events').insert({case_id:selectedCase.id,actor_id:user.id,event_type:'requirement_created',summary:'Se añadió un requisito: '+requirementForm.title.trim()+'.',metadata:{project_id:selected.id,requirement_type:requirementForm.requirement_type}})
     setFeedback('Requisito añadido al alcance del proyecto.');await load()
   }
 
@@ -230,6 +232,7 @@ export default function PortalPage() {
     if(!supabase||!staff)return
     const {error:updateError}=await (supabase as any).from('project_requirements').update({status}).eq('id',item.id)
     if(updateError){setError(updateError.message);return}
+    if(selectedCase&&user) await (supabase as any).from('work_case_events').insert({case_id:selectedCase.id,actor_id:user.id,event_type:'requirement_status_changed',summary:'Se actualizó el estado del requisito: '+item.title+'.',metadata:{requirement_id:item.id,status}})
     setFeedback('Estado del requisito actualizado.');await load()
   }
 
@@ -247,6 +250,7 @@ export default function PortalPage() {
     })
     if(createError){setError(createError.message);setBusy(false);return}
     setDeliverableForm({title:'',description:'',weight:'1',visibility:'client',due_at:'',github_issue_url:'',github_pull_request_url:'',github_milestone_url:'',github_release_url:''})
+    await (supabase as any).from('work_case_events').insert({case_id:selectedCase.id,actor_id:user.id,event_type:'deliverable_created',summary:'Se añadió un entregable: '+deliverableForm.title.trim()+'.',metadata:{project_id:selected.id}})
     setFeedback('Entregable añadido al proyecto.');await load()
   }
 
@@ -254,6 +258,7 @@ export default function PortalPage() {
     if(!supabase||!staff)return
     const {error:updateError}=await (supabase as any).from('project_deliverables').update({status,completed_at:status==='accepted'?new Date().toISOString():null}).eq('id',item.id)
     if(updateError){setError(updateError.message);return}
+    if(selectedCase&&user) await (supabase as any).from('work_case_events').insert({case_id:selectedCase.id,actor_id:user.id,event_type:'deliverable_status_changed',summary:'Se actualizó el estado del entregable: '+item.title+'.',metadata:{deliverable_id:item.id,status}})
     setFeedback('Estado del entregable actualizado.');await load()
   }
 
