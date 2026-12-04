@@ -244,7 +244,8 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 
 
 ### Propuestas y activación del proyecto
-- La antigua PR #24 se revisó y sus piezas compatibles se integraron en esta rama: snapshots versionados, enlaces de decisión de un solo uso, aceptación/rechazo transaccional y registro manual de pagos.
+- La PR #24 (`feat/digital-quote-acceptance`) mantiene separado el flujo comercial de presupuestos: snapshots versionados, enlaces de decisión de un solo uso, aceptación/rechazo transaccional y registro manual de pagos.
+- La rama actual contiene una integración provisional de partes de ese flujo para probar la transición expediente-proyecto. Antes de fusionar la base operativa, se eliminará esa duplicación y se dejarán las decisiones comerciales en la PR independiente.
 - La aceptación crea un proyecto único y no implica pago. El pago solo se registra después de verificar la recepción externa.
 - crm_quotes.work_case_id vincula la propuesta directamente al expediente. La aceptación activa el mismo expediente como proyecto; la relación con oportunidad se mantiene solo para compatibilidad histórica.
 - La activación de la cuenta cliente vincula los proyectos aceptados que estaban pendientes de asignación.
