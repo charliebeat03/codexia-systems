@@ -159,6 +159,7 @@ after update of client_id on public.projects
 for each row execute function public.sync_work_case_client_from_project();
 
 create or replace view public.project_delivery_progress
+with (security_invoker = true)
 as
 select
   p.id as project_id,
