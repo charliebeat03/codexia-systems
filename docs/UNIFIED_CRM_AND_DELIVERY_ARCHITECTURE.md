@@ -245,11 +245,11 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 
 ### Propuestas y activación del proyecto
 - La PR #24 (`feat/digital-quote-acceptance`) mantiene separado el flujo comercial de presupuestos: snapshots versionados, enlaces de decisión de un solo uso, aceptación/rechazo transaccional y registro manual de pagos.
-- La rama actual contiene una integración provisional de partes de ese flujo para probar la transición expediente-proyecto. Antes de fusionar la base operativa, se eliminará esa duplicación y se dejarán las decisiones comerciales en la PR independiente.
-- La aceptación crea un proyecto único y no implica pago. El pago solo se registra después de verificar la recepción externa.
-- crm_quotes.work_case_id vincula la propuesta directamente al expediente. La aceptación activa el mismo expediente como proyecto; la relación con oportunidad se mantiene solo para compatibilidad histórica.
+- PR #24 es propietaria del flujo comercial digital: snapshots de propuestas, enlaces de decisión de un solo uso, aceptación/rechazo y confirmación manual de pagos. Sus endpoints se consolidan en dos funciones compartidas para respetar el límite de Vercel Hobby.
+- PR #25 conserva el módulo CRM histórico de presupuestos (borradores, partidas, estados e impresión), pero no implementa aceptación pública, rechazo digital, pagos ni seguimiento de entrega del correo.
+- La aceptación digital crea un proyecto único y no implica pago. El pago solo se registra después de verificar la recepción externa.
+- La vinculación de presupuestos a expedientes y el seguimiento avanzado de entrega de correo quedan fuera de ambas PR hasta una integración posterior revisada y versionada.
 - La activación de la cuenta cliente vincula los proyectos aceptados que estaban pendientes de asignación.
-- Mailjet separa accepted_by_mailjet de entrega real y el webhook actualiza el estado de cada versión de propuesta.
 
 ### Requisitos, entregables y GitHub
 - El panel del proyecto permite crear y actualizar requisitos funcionales/no funcionales, reglas de negocio, restricciones y entregables.
@@ -273,12 +273,11 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 
 ### Compatibilidad con Vercel Hobby sin costes
 - Vercel Hobby admite un máximo de 12 funciones serverless por deployment. La implementación consolida endpoints para respetar ese límite sin subir de plan.
-- /api/quote y /api/quote-decision se enrutan a una única función /api/quotes, diferenciada por el parámetro handler.
-- /api/crm/quote-decision y /api/crm/quote-payment se enrutan a /api/crm/quotes.
-- /api/discovery/forms, /respond, /review y /upload se enrutan mediante rewrites explícitos a la función /api/discovery.
-- Los handlers se mantienen como módulos internos fuera de api/, para que Vercel no los cuente como funciones independientes.
+- PR #24 consolida /api/quote, /api/quote-decision y las acciones de CRM de propuestas en dos funciones compartidas: /api/quotes y /api/crm/quotes.
+- PR #25 consolida /api/discovery/forms, /respond, /review y /upload mediante rewrites explícitos a la función /api/discovery.
+- Los handlers internos se mantienen fuera de api/, para que Vercel no los cuente como funciones independientes.
 - vercel.json conserva las URLs públicas existentes mediante rewrites explícitos antes del fallback SPA.
-- Inventario resultante: 12 funciones serverless (5 en la raíz de api/, 2 admin, 3 CRM, 1 GitHub y 1 Mailjet). No requiere Pro ni otro gasto adicional.
+- El despliegue combinado de PR #24 + PR #25 queda en 12 funciones serverless: 5 en la raíz de api/, 2 admin, 3 CRM, 1 GitHub y 1 Mailjet. No requiere Pro ni otro gasto adicional.
 - Antes de publicar se debe confirmar que Vercel acepta las rutas catch-all y los rewrites en una preview READY, y probar cada endpoint.
 
 - Los routers compartidos no confían en parámetros de query para decidir si ejecutar una acción pública o interna: presupuesto público se distingue por token + acción en el body; acciones internas de CRM por tipo de operación en el body, manteniendo autorización propia en cada handler.
@@ -292,35 +291,36 @@ Tres invitaciones de prueba (Iván, Iván David y Charlie) fueron eliminadas por
 - Esta comprobación reduce el riesgo de referencias a columnas base inexistentes, pero no sustituye ejecutar las migraciones en un PostgreSQL/Supabase aislado.
 
 
-## Auditoría de separación entre PR #25 y PR #24 (4 de diciembre de 2026)
+## Auditoría de separación entre PR #25 y PR #24 (actualizada)
 
-La comparación directa de las ramas confirma que la implementación de aceptación digital de propuestas aparece en ambas ramas. No basta con que la documentación diga que el flujo está separado: antes de fusionar la PR #25 hay que retirar de ella la implementación comercial duplicada y conservarla en la PR #24.
+La separación de código ya se ejecutó en ambas ramas. El flujo comercial digital permanece en PR #24 y PR #25 conserva el CRM operativo y los nuevos flujos de expedientes, formularios, requisitos y entregables.
 
-### Inventario confirmado de solapamientos
+### Cambios aplicados
 
-| Área | Evidencia en `feat/unified-crm-workflow` | Tratamiento |
-|---|---|---|
-| Página pública de propuesta | `src/pages/PublicQuotePage.tsx` tiene el mismo blob que en `feat/digital-quote-acceptance` | Mantener en PR #24; retirar de PR #25 |
-| Enrutamiento de la página pública | Importación de `PublicQuotePage` y metadatos de `/propuesta` en `src/App.tsx` | Mantener en PR #24; retirar de PR #25 |
-| API pública de aceptación | `api-handlers/quote.js`, `api-handlers/quote-decision.js` y router `api/quotes.js` | Mantener en PR #24; retirar de PR #25 |
-| Decisiones y pagos internos asociados al flujo digital | `api-handlers/crm/quote-decision.js`, `api-handlers/crm/quote-payment.js`, `api/crm/quotes.js` y sus rewrites | Separar de la base operativa; conservar la funcionalidad comercial en su PR correspondiente |
-| Interfaz CRM de presupuestos | `CRMPage.tsx` ya contiene gestión de presupuestos en la base histórica; PR #25 añade campos y vínculos de integración | No eliminar el módulo histórico. Aislar únicamente los cambios de aceptación, rechazo, seguimiento de correo y pagos que pertenezcan al flujo digital |
-| Migraciones comerciales | `20261202090000` a `20261202090500`, `20261202140000_link_quotes_to_work_cases.sql` y `20261202160000_quote_email_delivery_tracking.sql` | Mantener fuera del conjunto core hasta resolver la secuencia y la integración con PR #24 |
+- PR #24 recibió los handlers internos `api-handlers/quote.js`, `api-handlers/quote-decision.js`, `api-handlers/crm/quote-decision.js` y `api-handlers/crm/quote-payment.js`.
+- PR #24 ahora expone los endpoints mediante `api/quotes.js` y `api/crm/quotes.js`, con rewrites explícitos en `vercel.json`. Se retiraron las cuatro funciones independientes anteriores para mantener el presupuesto de funciones de Vercel.
+- PR #25 ya no contiene la página pública de propuestas, sus estilos, los routers/handlers comerciales ni las migraciones de aceptación, rechazo, pago y seguimiento de correo.
+- PR #25 conserva la pestaña y el módulo CRM histórico de presupuestos, pero se retiró el vínculo provisional con `work_cases`, el seguimiento de entrega del correo y los cambios comerciales adicionales que duplicaban el alcance de PR #24.
+- La ruta `/propuesta` queda bajo la responsabilidad de PR #24. PR #25 conserva únicamente la regla de no indexación para esa ruta como integración de navegación.
+- Las migraciones `20261202140000_link_quotes_to_work_cases.sql` y `20261202160000_quote_email_delivery_tracking.sql` también se retiraron de PR #25; esas capacidades quedan aplazadas, no se aplican parcialmente.
 
-### Orden de migraciones y dependencias
+### Orden de migraciones después de la separación
 
-Las migraciones core de expedientes, requisitos, repositorios y señales GitHub no hacen referencia a `crm_quotes` en sus definiciones: `20261202120000`, `20261202130000`, `20261202150000` y `20261202170000`. La migración `20261202140000_link_quotes_to_work_cases.sql` sí depende explícitamente de `crm_quotes`, `projects.quote_id` y del flujo de aceptación. La migración `20261202160000_quote_email_delivery_tracking.sql` también pertenece al flujo comercial.
+La secuencia restante queda ordenada cronológicamente al integrar ambas PR:
 
-Por tanto, si se despliega primero el conjunto core, no se deben aplicar después las migraciones comerciales conservando sus versiones `090000`–`090500`, `140000` y `160000`: quedarían por detrás de versiones ya aplicadas. Antes de aplicar cualquiera de esos grupos se debe decidir una secuencia única, renumerar de forma coherente las migraciones que aún no se hayan aplicado y comprobar el historial remoto de Supabase. No se ha aplicado ninguna de estas migraciones a producción.
+1. `20261202080000_safe_team_deactivation_and_invitation_recovery.sql` (PR #25)
+2. `20261202090000` a `20261202090500` (flujo comercial, PR #24)
+3. `20261202120000_unified_work_cases_and_discovery_forms.sql` (PR #25)
+4. `20261202130000_project_requirements_and_deliverables.sql` (PR #25)
+5. `20261202150000_project_github_repository.sql` (PR #25)
+6. `20261202170000_github_delivery_signals.sql` (PR #25)
 
-### Sincronización con main
+Las migraciones core de PR #25 no dependen de `crm_quotes`. La migración de vinculación presupuesto-expediente y el seguimiento avanzado de correo ya no forman parte del conjunto. No se debe renumerar la secuencia restante ni aplicar nada a producción hasta validar SQL/RLS en PostgreSQL aislado y comparar el historial remoto de Supabase.
 
-Los cuatro commits que hacen que la rama de trabajo aparezca como cuatro commits detrás de `main` son dos adiciones de la página/estilos de descubrimiento y sus dos reversiones inmediatas. El árbol de `main` vuelve al estado del merge-base para esos cambios; aun así, la sincronización final debe hacerse después de separar los flujos y revisar el diff resultante, no mediante un force-push ni una sustitución ciega de la rama.
+### Estado de verificación
 
-### Estado de esta auditoría
-
-- Confirmado el solapamiento de página pública, enrutamiento, handlers y migraciones comerciales.
-- Confirmado que las migraciones core 120000 y 130000 no dependen de presupuestos.
-- Identificadas como integraciones comerciales las migraciones 140000 y 160000.
-- Pendiente ejecutar la extracción real de esos cambios de PR #25, conservar la gestión histórica de presupuestos y volver a ejecutar CI.
+- Separación de componentes comerciales y operativos aplicada en ambas ramas.
+- Gestión histórica de presupuestos conservada en `CRMPage.tsx`.
+- Endpoints comerciales consolidados en PR #24 para respetar el límite gratuito de Vercel.
+- Pendiente CI de ambas ramas y comprobación final del diff/merge-base.
 - No se ha modificado la base de datos, no se ha fusionado ninguna PR y no se ha desplegado a producción.
