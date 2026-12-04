@@ -189,6 +189,8 @@ export default function PortalPage() {
     if (!supabase || !selected || !staff) return
     const {error:changeError} = await supabase.from('projects').update({status}).eq('id',selected.id)
     if (changeError) {setError(changeError.message);return}
+    if(selectedCase) await (supabase as any).from('work_cases').update({status:status==='completed'||status==='archived'?'closed':'active',updated_at:new Date().toISOString()}).eq('id',selectedCase.id)
+    if(selectedCase&&user) await (supabase as any).from('work_case_events').insert({case_id:selectedCase.id,actor_id:user.id,event_type:'project_status_changed',summary:'El estado del proyecto cambió a '+status+'.',metadata:{project_id:selected.id,status}})
     await logActivity('project',selected.id,'status_changed',`Estado del proyecto actualizado: ${status}`)
     setFeedback('Estado del proyecto actualizado.'); await load()
   }
@@ -197,6 +199,7 @@ export default function PortalPage() {
     if (!supabase || !selected || !staff) return
     const {error:changeError} = await supabase.from('projects').update({progress:value}).eq('id',selected.id)
     if (changeError) {setError(changeError.message);return}
+    if(selectedCase&&user) await (supabase as any).from('work_case_events').insert({case_id:selectedCase.id,actor_id:user.id,event_type:'manual_progress_estimate',summary:'Se actualizó la estimación manual de progreso a '+value+'%.',metadata:{project_id:selected.id,progress:value}})
     await logActivity('project',selected.id,'progress_changed',`Progreso actualizado a ${value}%`)
     setFeedback('Progreso actualizado.'); await load()
   }
