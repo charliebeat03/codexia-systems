@@ -72,7 +72,7 @@ export default function PortalPage() {
         projectQuery,
         staff ? supabase.from('leads').select('*').order('created_at',{ascending:false}).limit(100) : Promise.resolve({data:[],error:null} as any),
         staff ? (supabase as any).from('profiles').select('id,email,display_name,role,is_active,deactivated_at').order('display_name') : Promise.resolve({data:[],error:null} as any),
-        staff ? (supabase as any).from('work_cases').select('id,lead_id,title,status,created_at').order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null} as any),
+        staff ? (supabase as any).from('work_cases').select('id,lead_id,project_id,client_id,title,status,created_at').order('created_at',{ascending:false}) : Promise.resolve({data:[],error:null} as any),
       ])
       if (projectResult.error) throw projectResult.error
       if (leadResult.error) throw leadResult.error
@@ -89,14 +89,21 @@ export default function PortalPage() {
       }
       const ids = projectRows.map(project=>project.id)
       if (ids.length) {
-        const [updatesResult,documentsResult] = await Promise.all([
+        const [updatesResult,documentsResult,requirementsResult,deliverablesResult,progressResult] = await Promise.all([
           supabase.from('project_updates').select('*').in('project_id',ids).order('created_at',{ascending:false}),
           supabase.from('project_documents').select('*').in('project_id',ids).order('created_at',{ascending:false}),
+          (supabase as any).from('project_requirements').select('*').in('project_id',ids).order('created_at',{ascending:false}),
+          (supabase as any).from('project_deliverables').select('*').in('project_id',ids).order('created_at',{ascending:false}),
+          (supabase as any).from('project_delivery_progress').select('*').in('project_id',ids),
         ])
         if (updatesResult.error) throw updatesResult.error
         if (documentsResult.error) throw documentsResult.error
+        if (requirementsResult.error) throw requirementsResult.error
+        if (deliverablesResult.error) throw deliverablesResult.error
+        if (progressResult.error) throw progressResult.error
         setUpdates((updatesResult.data || []) as Update[]); setDocuments((documentsResult.data || []) as DocumentRow[])
-      } else { setUpdates([]); setDocuments([]) }
+        setRequirements((requirementsResult.data || []) as ProjectRequirement[]); setDeliverables((deliverablesResult.data || []) as ProjectDeliverable[]); setDeliveryProgress((progressResult.data || []) as DeliveryProgress[])
+      } else { setUpdates([]); setDocuments([]); setRequirements([]); setDeliverables([]); setDeliveryProgress([]) }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'No se pudieron cargar los datos del portal.')
     } finally { setBusy(false) }
